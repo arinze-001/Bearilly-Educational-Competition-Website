@@ -1,0 +1,285 @@
+
+import random
+
+from decimal import Decimal
+from datetime import timedelta
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.examinations.models import (
+    Examination,
+    ExaminationAttempt,
+    AttemptQuestion,
+    StudentAnswer,
+)
+
+from apps.students.models import StudentProfile
+from apps.competition.models import CompetitionRegistration
+from apps.results.services import generate_examination_result
+
+
+@transaction.atomic
+def create_examination_attempt(examination_id, user):
+    examination = Examination.objects.select_for_update().filter(
+        id=examination_id,
+        is_published=True,
+    ).first()
+
+    if examination is None:
+        raise ValueError("Examination not found or not published.")
+
+    student = StudentProfile.objects.filter(
+        user=user,
+        is_approved=True,
+    ).first()
+
+    if student is None:
+        raise ValueError("An approved student profile is required.")
+
+    existing_attempt = ExaminationAttempt.objects.filter(
+        examination=examination,
+        student=student,
+    ).first()
+
+    if existing_attempt:
+        return existing_attempt
+
+    category = examination.competition_category
+
+    registration = CompetitionRegistration.objects.filter(
+        student=student,
+        competition=category.competition,
+        category=category,
+        status=CompetitionRegistration.Status.APPROVED,
+    ).exists()
+
+    if not registration:
+        raise ValueError(
+            "An approved competition registration is required."
+        )
+
+    questions = list(
+        category.questions.filter(
+            is_active=True
+        ).prefetch_related("options")
+    )
+
+    if len(questions) < examination.total_questions:
+        raise ValueError(
+            "There are not enough active questions for this examination."
+        )
+
+    if examination.randomize_questions:
+        random.shuffle(questions)
+    else:
+        questions.sort(key=lambda question: question.id)
+
+    selected_questions = questions[:examination.total_questions]
+
+    for question in selected_questions:
+        if question.options.count() < 2:
+            raise ValueError(
+                f"Question {question.id} must have at least two answer options."
+            )
+
+    deadline = timezone.now() + timedelta(
+        minutes=examination.duration_minutes
+    )
+
+    attempt = ExaminationAttempt.objects.create(
+        examination=examination,
+        student=student,
+        attempt_number=1,
+        deadline_at=deadline,
+    )
+
+    attempt_questions = []
+
+    for index, question in enumerate(selected_questions, start=1):
+        options = list(question.options.all())
+
+        if examination.randomize_options:
+            random.shuffle(options)
+
+        attempt_questions.append(
+            AttemptQuestion(
+                attempt=attempt,
+                question=question,
+                display_order=index,
+                option_order=[option.id for option in options],
+            )
+        )
+
+    AttemptQuestion.objects.bulk_create(attempt_questions)
+
+    return attempt
+
+
+def save_student_answer(attempt_question_id, selected_option_id, user):
+    expired_attempt_id = None
+
+    with transaction.atomic():
+        attempt_question = AttemptQuestion.objects.select_for_update().filter(
+            id=attempt_question_id,
+            attempt__student__user=user,
+        ).select_related(
+            "attempt",
+            "question",
+        ).first()
+
+        if attempt_question is None:
+            raise ValueError("Examination question not found.")
+
+        attempt = attempt_question.attempt
+
+        if attempt.status != ExaminationAttempt.Status.IN_PROGRESS:
+            raise ValueError("This examination is no longer active.")
+
+        if timezone.now() >= attempt.deadline_at:
+            expired_attempt_id = attempt.id
+        else:
+            selected_option = None
+
+            if selected_option_id is not None:
+                selected_option = attempt_question.question.options.filter(
+                    id=selected_option_id
+                ).first()
+
+                if selected_option is None:
+                    raise ValueError(
+                        "The selected option does not belong to this question."
+                    )
+
+            answer, _ = StudentAnswer.objects.update_or_create(
+                attempt_question=attempt_question,
+                defaults={
+                    "selected_option": selected_option,
+                },
+            )
+
+    if expired_attempt_id is not None:
+        submit_examination_attempt(
+            expired_attempt_id,
+            auto=True,
+        )
+        raise ValueError("Examination time has expired.")
+
+    return answer
+
+
+@transaction.atomic
+def submit_examination_attempt(attempt_id, auto=False, performed_by=None):
+    attempt = ExaminationAttempt.objects.select_for_update().filter(
+        id=attempt_id
+    ).first()
+
+    if attempt is None:
+        raise ValueError("Examination attempt not found.")
+
+    if attempt.status != ExaminationAttempt.Status.IN_PROGRESS:
+        return attempt
+
+    if not auto and timezone.now() >= attempt.deadline_at:
+        auto = True
+
+    attempt_questions = list(
+        AttemptQuestion.objects.filter(
+            attempt=attempt
+        ).select_related("question")
+    )
+
+    answers = {
+        answer.attempt_question_id: answer
+        for answer in StudentAnswer.objects.filter(
+            attempt_question__attempt=attempt
+        ).select_related("selected_option")
+    }
+
+    total_marks = Decimal("0.00")
+    marks_obtained = Decimal("0.00")
+
+    for attempt_question in attempt_questions:
+        question = attempt_question.question
+
+        question_marks = Decimal(str(question.marks))
+        total_marks += question_marks
+
+        answer = answers.get(attempt_question.id)
+
+        if answer and answer.selected_option:
+            if (
+                answer.selected_option.question_id == question.id
+                and answer.selected_option.is_correct
+            ):
+                marks_obtained += question_marks
+
+    if total_marks > 0:
+        percentage = (
+            marks_obtained / total_marks
+        ) * Decimal("100")
+    else:
+        percentage = Decimal("0.00")
+
+    percentage = percentage.quantize(Decimal("0.01"))
+
+    pass_mark = Decimal(
+        str(attempt.examination.competition_category.pass_mark_percentage)
+    )
+
+    submitted_at = timezone.now()
+
+    release_time = submitted_at + timedelta(
+        hours=attempt.examination.answer_release_delay_hours
+    )
+
+    attempt.total_marks = total_marks
+    attempt.marks_obtained = marks_obtained
+    attempt.percentage = percentage
+    attempt.is_passed = percentage >= pass_mark
+    attempt.submitted_at = submitted_at
+    attempt.answers_released_at = release_time
+
+    if auto:
+        attempt.status = ExaminationAttempt.Status.AUTO_SUBMITTED
+    else:
+        attempt.status = ExaminationAttempt.Status.GRADED
+
+    attempt.save(
+        update_fields=[
+            "total_marks",
+            "marks_obtained",
+            "percentage",
+            "is_passed",
+            "submitted_at",
+            "answers_released_at",
+            "status",
+        ]
+    )
+
+    generate_examination_result(
+        attempt=attempt,
+        performed_by=performed_by,
+    )
+
+    return attempt
+
+
+def auto_submit_expired_attempts():
+    expired_attempt_ids = list(
+        ExaminationAttempt.objects.filter(
+            status=ExaminationAttempt.Status.IN_PROGRESS,
+            deadline_at__lte=timezone.now(),
+        ).values_list("id", flat=True)
+    )
+
+    processed = 0
+
+    for attempt_id in expired_attempt_ids:
+        submit_examination_attempt(
+            attempt_id,
+            auto=True,
+        )
+        processed += 1
+
+    return processed

@@ -1,0 +1,85 @@
+from rest_framework import generics
+from rest_framework.permissions import AllowAny, IsAuthenticated
+
+from apps.competition.models import (
+    Competition,
+    CompetitionCategory,
+    CompetitionRegistration,
+)
+
+from apps.competition.api.serializers import (
+    CompetitionSerializer,
+    CompetitionCategorySerializer,
+    CompetitionRegistrationSerializer,
+)
+
+
+class CompetitionListView(generics.ListAPIView):
+    serializer_class = CompetitionSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        return Competition.objects.filter(
+            is_published=True,
+        ).exclude(
+            status__in=[
+                Competition.Status.DRAFT,
+                Competition.Status.CANCELLED,
+            ]
+        ).prefetch_related(
+            "categories"
+        ).order_by("-created_at")
+
+
+class CompetitionDetailView(generics.RetrieveAPIView):
+    serializer_class = CompetitionSerializer
+    permission_classes = [AllowAny]
+    lookup_field = "slug"
+
+    def get_queryset(self):
+        return Competition.objects.filter(
+            is_published=True,
+        ).prefetch_related("categories")
+
+
+class CompetitionCategoryListView(generics.ListAPIView):
+    serializer_class = CompetitionCategorySerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        return CompetitionCategory.objects.filter(
+            competition__is_published=True,
+            is_active=True,
+        ).select_related("competition")
+
+
+class CompetitionRegistrationListCreateView(
+    generics.ListCreateAPIView
+):
+    serializer_class = CompetitionRegistrationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return CompetitionRegistration.objects.filter(
+            student__user=self.request.user
+        ).select_related(
+            "competition",
+            "category",
+            "student",
+        ).order_by("-registered_at")
+
+
+class CompetitionRegistrationDetailView(
+    generics.RetrieveAPIView
+):
+    serializer_class = CompetitionRegistrationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return CompetitionRegistration.objects.filter(
+            student__user=self.request.user
+        ).select_related(
+            "competition",
+            "category",
+            "student",
+        )

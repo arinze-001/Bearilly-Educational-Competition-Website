@@ -1,0 +1,155 @@
+
+from django.contrib import admin
+
+from .models import (
+    Certificate,
+    Finalist,
+    FinalRanking,
+    JudgeAssignment,
+    JudgingCriterion,
+    JudgingScore,
+    Winner,
+)
+
+
+@admin.register(Finalist)
+class FinalistAdmin(admin.ModelAdmin):
+    list_display = (
+        "finalist_number",
+        "student",
+        "competition",
+        "category",
+        "status",
+        "confirmed_at",
+        "created_at",
+    )
+
+    list_filter = ("status", "competition", "category")
+
+    search_fields = (
+        "finalist_number",
+        "student__registration_number",
+        "student__user__username",
+        "competition__name",
+    )
+
+    readonly_fields = ("created_at",)
+
+
+@admin.register(JudgingCriterion)
+class JudgingCriterionAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "competition",
+        "maximum_score",
+        "weight_percentage",
+        "is_active",
+    )
+
+    list_filter = ("competition", "is_active")
+
+    search_fields = ("name", "description")
+
+
+@admin.register(JudgeAssignment)
+class JudgeAssignmentAdmin(admin.ModelAdmin):
+    list_display = (
+        "judge",
+        "finalist",
+        "assigned_at",
+        "is_active",
+    )
+
+    list_filter = ("is_active", "assigned_at")
+
+    search_fields = (
+        "judge__username",
+        "finalist__finalist_number",
+        "finalist__student__registration_number",
+    )
+
+    readonly_fields = ("assigned_at",)
+
+
+@admin.register(JudgingScore)
+class JudgingScoreAdmin(admin.ModelAdmin):
+    list_display = (
+        "assignment",
+        "criterion",
+        "score",
+        "submitted_at",
+    )
+
+    list_filter = ("criterion", "submitted_at")
+
+    search_fields = (
+        "assignment__judge__username",
+        "assignment__finalist__finalist_number",
+        "criterion__name",
+    )
+
+    readonly_fields = ("submitted_at",)
+
+
+@admin.register(FinalRanking)
+class FinalRankingAdmin(admin.ModelAdmin):
+    list_display = (
+        "finalist",
+        "rank",
+        "total_score",
+        "calculated_at",
+    )
+
+    list_filter = ("rank",)
+
+    search_fields = (
+        "finalist__finalist_number",
+        "finalist__student__registration_number",
+    )
+
+    readonly_fields = ("calculated_at",)
+
+    ordering = ("rank",)
+
+
+@admin.register(Winner)
+class WinnerAdmin(admin.ModelAdmin):
+    list_display = (
+        "finalist",
+        "competition",
+        "award_type",
+        "award_title",
+        "announced_at",
+        "created_at",
+    )
+
+    list_filter = ("competition", "award_type")
+
+    search_fields = (
+        "finalist__finalist_number",
+        "finalist__student__registration_number",
+        "award_title",
+    )
+
+    readonly_fields = ("created_at",)
+
+
+@admin.register(Certificate)
+class CertificateAdmin(admin.ModelAdmin):
+    list_display = (
+        "certificate_number",
+        "winner",
+        "reference",
+        "issued_at",
+        "is_valid",
+    )
+
+    list_filter = ("is_valid", "issued_at")
+
+    search_fields = (
+        "certificate_number",
+        "winner__award_title",
+        "winner__finalist__finalist_number",
+    )
+
+    readonly_fields = ("reference",)

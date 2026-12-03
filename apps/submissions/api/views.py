@@ -246,6 +246,12 @@ class AdminReviewVideoSubmissionView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, submission_id):
+        if not is_submission_administrator(request.user):
+            return Response(
+                {"detail": "Administrator permission required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = VideoSubmissionReviewSerializer(
             data=request.data
         )

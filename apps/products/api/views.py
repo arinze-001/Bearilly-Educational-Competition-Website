@@ -11,6 +11,7 @@ from apps.products.models import (
     RevenueShareRule,
     ProductSale,
 )
+
 from apps.products.services import (
     ProductServiceError,
     is_product_administrator,
@@ -49,11 +50,13 @@ def service_error_response(error):
 
 
 class IsProductAdministrator(permissions.BasePermission):
+
     def has_permission(self, request, view):
         return is_product_administrator(request.user)
 
 
 class ProductCategoryListView(generics.ListAPIView):
+
     serializer_class = ProductCategorySerializer
     permission_classes = [permissions.AllowAny]
 
@@ -64,15 +67,20 @@ class ProductCategoryListView(generics.ListAPIView):
 
 
 class PublishedProductListView(generics.ListAPIView):
+
     serializer_class = StudentProductSerializer
     permission_classes = [permissions.AllowAny]
 
     def get_queryset(self):
         category_id = self.request.query_params.get("category")
-        return get_published_products(category_id=category_id)
+
+        return get_published_products(
+            category_id=category_id
+        )
 
 
 class PublishedProductDetailView(generics.RetrieveAPIView):
+
     serializer_class = StudentProductSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -81,27 +89,37 @@ class PublishedProductDetailView(generics.RetrieveAPIView):
 
 
 class StudentProductListCreateView(APIView):
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         products = get_student_products(request.user)
+
         serializer = StudentProductSerializer(
             products,
             many=True,
         )
+
         return Response(serializer.data)
 
     def post(self, request):
         serializer = StudentProductCreateSerializer(
             data=request.data
         )
+
         serializer.is_valid(raise_exception=True)
 
         try:
+            product_data = serializer.validated_data.copy()
+
+            category = product_data.pop("category")
+
             product = create_student_product(
                 student_user=request.user,
-                **serializer.validated_data,
+                category_id=category.id,
+                **product_data,
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
@@ -112,6 +130,7 @@ class StudentProductListCreateView(APIView):
 
 
 class StudentProductDetailView(generics.RetrieveAPIView):
+
     serializer_class = StudentProductSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -120,6 +139,7 @@ class StudentProductDetailView(generics.RetrieveAPIView):
 
 
 class SubmitStudentProductView(APIView):
+
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, product_id):
@@ -128,18 +148,23 @@ class SubmitStudentProductView(APIView):
                 product_id=product_id,
                 student_user=request.user,
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(StudentProductSerializer(product).data)
+        return Response(
+            StudentProductSerializer(product).data
+        )
 
 
 class AdminProductListView(generics.ListAPIView):
+
     serializer_class = StudentProductSerializer
     permission_classes = [IsProductAdministrator]
 
     def get_queryset(self):
         product_status = self.request.query_params.get("status")
+
         return get_administrator_products(
             administrator=self.request.user,
             product_status=product_status,
@@ -147,12 +172,14 @@ class AdminProductListView(generics.ListAPIView):
 
 
 class AdminReviewStudentProductView(APIView):
+
     permission_classes = [IsProductAdministrator]
 
     def post(self, request, product_id):
         serializer = StudentProductReviewSerializer(
             data=request.data
         )
+
         serializer.is_valid(raise_exception=True)
 
         try:
@@ -160,15 +187,22 @@ class AdminReviewStudentProductView(APIView):
                 product_id=product_id,
                 reviewer=request.user,
                 decision=serializer.validated_data["decision"],
-                feedback=serializer.validated_data.get("feedback", ""),
+                feedback=serializer.validated_data.get(
+                    "feedback",
+                    "",
+                ),
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(StudentProductSerializer(product).data)
+        return Response(
+            StudentProductSerializer(product).data
+        )
 
 
 class AdminPublishStudentProductView(APIView):
+
     permission_classes = [IsProductAdministrator]
 
     def post(self, request, product_id):
@@ -177,13 +211,17 @@ class AdminPublishStudentProductView(APIView):
                 product_id=product_id,
                 administrator=request.user,
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(StudentProductSerializer(product).data)
+        return Response(
+            StudentProductSerializer(product).data
+        )
 
 
 class AdminArchiveStudentProductView(APIView):
+
     permission_classes = [IsProductAdministrator]
 
     def post(self, request, product_id):
@@ -192,31 +230,40 @@ class AdminArchiveStudentProductView(APIView):
                 product_id=product_id,
                 administrator=request.user,
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(StudentProductSerializer(product).data)
+        return Response(
+            StudentProductSerializer(product).data
+        )
 
 
 class ActiveRevenueShareRuleView(APIView):
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         try:
             rule = get_active_revenue_share_rule()
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(RevenueShareRuleSerializer(rule).data)
+        return Response(
+            RevenueShareRuleSerializer(rule).data
+        )
 
 
 class StudentProductSaleCreateView(APIView):
+
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
         serializer = ProductSaleCreateSerializer(
             data=request.data
         )
+
         serializer.is_valid(raise_exception=True)
 
         try:
@@ -224,9 +271,11 @@ class StudentProductSaleCreateView(APIView):
                 product_id=serializer.validated_data["product_id"],
                 quantity=serializer.validated_data["quantity"],
                 external_reference=serializer.validated_data.get(
-                    "external_reference", ""
+                    "external_reference",
+                    "",
                 ),
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
@@ -237,11 +286,13 @@ class StudentProductSaleCreateView(APIView):
 
 
 class AdminProductSaleListView(generics.ListAPIView):
+
     serializer_class = ProductSaleSerializer
     permission_classes = [IsProductAdministrator]
 
     def get_queryset(self):
         sale_status = self.request.query_params.get("status")
+
         return get_product_sales(
             administrator=self.request.user,
             sale_status=sale_status,
@@ -249,6 +300,7 @@ class AdminProductSaleListView(generics.ListAPIView):
 
 
 class AdminConfirmProductSaleView(APIView):
+
     permission_classes = [IsProductAdministrator]
 
     def post(self, request, sale_id):
@@ -257,13 +309,17 @@ class AdminConfirmProductSaleView(APIView):
                 sale_id=sale_id,
                 administrator=request.user,
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(ProductSaleSerializer(sale).data)
+        return Response(
+            ProductSaleSerializer(sale).data
+        )
 
 
 class AdminCancelProductSaleView(APIView):
+
     permission_classes = [IsProductAdministrator]
 
     def post(self, request, sale_id):
@@ -272,13 +328,17 @@ class AdminCancelProductSaleView(APIView):
                 sale_id=sale_id,
                 administrator=request.user,
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(ProductSaleSerializer(sale).data)
+        return Response(
+            ProductSaleSerializer(sale).data
+        )
 
 
 class AdminRefundProductSaleView(APIView):
+
     permission_classes = [IsProductAdministrator]
 
     def post(self, request, sale_id):
@@ -287,7 +347,10 @@ class AdminRefundProductSaleView(APIView):
                 sale_id=sale_id,
                 administrator=request.user,
             )
+
         except ProductServiceError as error:
             return service_error_response(error)
 
-        return Response(ProductSaleSerializer(sale).data)
+        return Response(
+            ProductSaleSerializer(sale).data
+        )

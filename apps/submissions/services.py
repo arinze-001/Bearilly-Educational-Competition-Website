@@ -89,7 +89,7 @@ def create_video_submission(
             "Competition does not exist."
         )
 
-    if not competition.published:
+    if not competition.is_published:
         raise VideoSubmissionServiceError(
             "This competition is not published."
         )

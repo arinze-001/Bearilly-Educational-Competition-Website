@@ -2,6 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
@@ -13,6 +14,7 @@ from apps.teachers.models import (
     TeacherProfile,
     TeacherCompetitionAssignment,
     TeacherExaminationAssignment,
+    TeacherQuestionSubmission,
 )
 
 from apps.teachers.api.permissions import (
@@ -25,16 +27,26 @@ from apps.teachers.api.serializers import (
     TeacherCreateSerializer,
     TeacherCompetitionAssignmentSerializer,
     TeacherExaminationAssignmentSerializer,
+    TeacherQuestionSubmissionSerializer,
 )
+
+from apps.examinations.models import Question, AnswerOption
 
 User = get_user_model()
 
 
-class TeacherListCreateView(APIView):
-    """
-    Administrators can list and create teacher accounts.
-    """
+def is_administrator(user):
+    return (
+        user.is_authenticated
+        and (
+            user.role == "ADMIN"
+            or user.is_staff
+            or user.is_superuser
+        )
+    )
 
+
+class TeacherListCreateView(APIView):
     permission_classes = [IsAuthenticated, IsTeacherAdministrator]
 
     def get(self, request):
@@ -42,12 +54,9 @@ class TeacherListCreateView(APIView):
             "user"
         ).order_by("-created_at")
 
-        serializer = TeacherProfileSerializer(
-            teachers,
-            many=True,
+        return Response(
+            TeacherProfileSerializer(teachers, many=True).data
         )
-
-        return Response(serializer.data)
 
     def post(self, request):
         serializer = TeacherCreateSerializer(data=request.data)
@@ -68,10 +77,6 @@ class TeacherListCreateView(APIView):
 
 
 class TeacherDetailView(APIView):
-    """
-    Administrators can retrieve, update, or deactivate a teacher.
-    """
-
     permission_classes = [IsAuthenticated, IsTeacherAdministrator]
 
     def get_object(self, pk):
@@ -81,10 +86,8 @@ class TeacherDetailView(APIView):
         )
 
     def get(self, request, pk):
-        teacher = self.get_object(pk)
-
         return Response(
-            TeacherProfileSerializer(teacher).data
+            TeacherProfileSerializer(self.get_object(pk)).data
         )
 
     @transaction.atomic
@@ -150,16 +153,10 @@ class TeacherDetailView(APIView):
 
         teacher.refresh_from_db()
 
-        return Response(
-            TeacherProfileSerializer(teacher).data
-        )
+        return Response(TeacherProfileSerializer(teacher).data)
 
 
 class TeacherOwnProfileView(generics.RetrieveUpdateAPIView):
-    """
-    Teachers can view and update their own profile.
-    """
-
     serializer_class = TeacherProfileSerializer
     permission_classes = [IsAuthenticated, IsTeacherRole]
 
@@ -172,11 +169,6 @@ class TeacherOwnProfileView(generics.RetrieveUpdateAPIView):
 
 
 class TeacherCompetitionAssignmentListView(APIView):
-    """
-    Administrators manage assignments.
-    Teachers can only view their own assignments.
-    """
-
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -194,11 +186,7 @@ class TeacherCompetitionAssignmentListView(APIView):
                 "category__competition",
             )
 
-        elif (
-            request.user.role == "ADMIN"
-            or request.user.is_staff
-            or request.user.is_superuser
-        ):
+        elif is_administrator(request.user):
             assignments = TeacherCompetitionAssignment.objects.all().select_related(
                 "teacher__user",
                 "category__competition",
@@ -210,19 +198,15 @@ class TeacherCompetitionAssignmentListView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        serializer = TeacherCompetitionAssignmentSerializer(
-            assignments,
-            many=True,
+        return Response(
+            TeacherCompetitionAssignmentSerializer(
+                assignments,
+                many=True,
+            ).data
         )
 
-        return Response(serializer.data)
-
     def post(self, request):
-        if not (
-            request.user.role == "ADMIN"
-            or request.user.is_staff
-            or request.user.is_superuser
-        ):
+        if not is_administrator(request.user):
             return Response(
                 {"detail": "Administrator access is required."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -236,9 +220,7 @@ class TeacherCompetitionAssignmentListView(APIView):
         teacher = serializer.validated_data["teacher"]
 
         if not teacher.is_active or not teacher.user.is_active:
-            raise ValidationError(
-                "Cannot assign an inactive teacher."
-            )
+            raise ValidationError("Cannot assign an inactive teacher.")
 
         try:
             assignment = serializer.save()
@@ -248,19 +230,12 @@ class TeacherCompetitionAssignmentListView(APIView):
             )
 
         return Response(
-            TeacherCompetitionAssignmentSerializer(
-                assignment
-            ).data,
+            TeacherCompetitionAssignmentSerializer(assignment).data,
             status=status.HTTP_201_CREATED,
         )
 
 
 class TeacherExaminationAssignmentListView(APIView):
-    """
-    Administrators manage examination assignments.
-    Teachers can only view their own assignments.
-    """
-
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -278,11 +253,7 @@ class TeacherExaminationAssignmentListView(APIView):
                 "examination",
             )
 
-        elif (
-            request.user.role == "ADMIN"
-            or request.user.is_staff
-            or request.user.is_superuser
-        ):
+        elif is_administrator(request.user):
             assignments = TeacherExaminationAssignment.objects.all().select_related(
                 "teacher__user",
                 "examination",
@@ -294,19 +265,15 @@ class TeacherExaminationAssignmentListView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        serializer = TeacherExaminationAssignmentSerializer(
-            assignments,
-            many=True,
+        return Response(
+            TeacherExaminationAssignmentSerializer(
+                assignments,
+                many=True,
+            ).data
         )
 
-        return Response(serializer.data)
-
     def post(self, request):
-        if not (
-            request.user.role == "ADMIN"
-            or request.user.is_staff
-            or request.user.is_superuser
-        ):
+        if not is_administrator(request.user):
             return Response(
                 {"detail": "Administrator access is required."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -320,9 +287,7 @@ class TeacherExaminationAssignmentListView(APIView):
         teacher = serializer.validated_data["teacher"]
 
         if not teacher.is_active or not teacher.user.is_active:
-            raise ValidationError(
-                "Cannot assign an inactive teacher."
-            )
+            raise ValidationError("Cannot assign an inactive teacher.")
 
         try:
             assignment = serializer.save()
@@ -332,8 +297,284 @@ class TeacherExaminationAssignmentListView(APIView):
             )
 
         return Response(
-            TeacherExaminationAssignmentSerializer(
-                assignment
-            ).data,
+            TeacherExaminationAssignmentSerializer(assignment).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+class TeacherQuestionSubmissionListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role == "TEACHER":
+            teacher = get_object_or_404(
+                TeacherProfile,
+                user=request.user,
+                is_active=True,
+            )
+
+            submissions = TeacherQuestionSubmission.objects.filter(
+                teacher=teacher
+            )
+
+        elif is_administrator(request.user):
+            submissions = TeacherQuestionSubmission.objects.all()
+
+        else:
+            return Response(
+                {"detail": "You do not have permission."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        submissions = submissions.select_related(
+            "teacher__user",
+            "examination__competition_category",
+            "approved_question",
+        ).prefetch_related("options")
+
+        return Response(
+            TeacherQuestionSubmissionSerializer(
+                submissions,
+                many=True,
+            ).data
+        )
+
+    def post(self, request):
+        if request.user.role != "TEACHER":
+            return Response(
+                {"detail": "Only teachers can submit questions."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = TeacherQuestionSubmissionSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        submission = serializer.save()
+
+        return Response(
+            TeacherQuestionSubmissionSerializer(submission).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class TeacherQuestionSubmissionDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get_submission(self, request, pk):
+        queryset = TeacherQuestionSubmission.objects.select_related(
+            "teacher__user",
+            "examination",
+            "approved_question",
+        ).prefetch_related("options")
+
+        if request.user.role == "TEACHER":
+            # Restrict the lookup itself to the logged-in teacher.
+            # Another teacher's submission therefore returns HTTP 404.
+            return get_object_or_404(
+                queryset,
+                pk=pk,
+                teacher__user=request.user,
+            )
+
+        if is_administrator(request.user):
+            return get_object_or_404(queryset, pk=pk)
+
+        return None
+
+    def get(self, request, pk):
+        submission = self.get_submission(request, pk)
+
+        if submission is None:
+            return Response(
+                {"detail": "You do not have permission."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        return Response(
+            TeacherQuestionSubmissionSerializer(submission).data
+        )
+
+    def patch(self, request, pk):
+        if request.user.role != "TEACHER":
+            return Response(
+                {"detail": "Only teachers can edit their submissions."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        submission = self.get_submission(request, pk)
+
+        if submission is None:
+            return Response(
+                {"detail": "You do not have permission."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = TeacherQuestionSubmissionSerializer(
+            submission,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        submission = serializer.save()
+
+        return Response(
+            TeacherQuestionSubmissionSerializer(submission).data
+        )
+
+
+class TeacherQuestionSubmissionSubmitView(APIView):
+    permission_classes = [IsAuthenticated, IsTeacherRole]
+
+    def post(self, request, pk):
+        teacher = get_object_or_404(
+            TeacherProfile,
+            user=request.user,
+            is_active=True,
+            user__is_active=True,
+        )
+
+        submission = get_object_or_404(
+            TeacherQuestionSubmission.objects.select_related(
+                "examination__competition_category"
+            ).prefetch_related("options"),
+            pk=pk,
+            teacher=teacher,
+        )
+
+        if submission.status not in (
+            TeacherQuestionSubmission.Status.DRAFT,
+            TeacherQuestionSubmission.Status.REJECTED,
+        ):
+            raise ValidationError(
+                "Only draft or rejected submissions can be submitted."
+            )
+
+        # Recheck assignment when submitting, not only when creating.
+        has_examination_assignment = (
+            TeacherExaminationAssignment.objects.filter(
+                teacher=teacher,
+                examination=submission.examination,
+            ).exists()
+        )
+
+        has_category_assignment = (
+            TeacherCompetitionAssignment.objects.filter(
+                teacher=teacher,
+                category=submission.examination.competition_category,
+            ).exists()
+        )
+
+        if not (
+            has_examination_assignment or has_category_assignment
+        ):
+            raise ValidationError(
+                "You are no longer assigned to this examination "
+                "or its competition category."
+            )
+
+        options = list(submission.options.all())
+
+        if not 2 <= len(options) <= 5:
+            raise ValidationError(
+                "A question must have between 2 and 5 answer options."
+            )
+
+        if sum(1 for option in options if option.is_correct) != 1:
+            raise ValidationError(
+                "Exactly one answer option must be marked correct."
+            )
+
+        submission.status = (
+            TeacherQuestionSubmission.Status.PENDING_REVIEW
+        )
+        submission.review_feedback = ""
+        submission.reviewed_by = None
+        submission.reviewed_at = None
+        submission.save()
+
+        return Response(
+            TeacherQuestionSubmissionSerializer(submission).data
+        )
+
+
+class AdminQuestionSubmissionReviewView(APIView):
+    permission_classes = [IsAuthenticated, IsTeacherAdministrator]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        submission = get_object_or_404(
+            TeacherQuestionSubmission.objects.select_for_update().select_related(
+                "examination__competition_category",
+                "teacher",
+            ).prefetch_related("options"),
+            pk=pk,
+        )
+
+        if submission.status != (
+            TeacherQuestionSubmission.Status.PENDING_REVIEW
+        ):
+            raise ValidationError(
+                "Only pending question submissions can be reviewed."
+            )
+
+        decision = str(request.data.get("decision", "")).upper()
+        feedback = str(request.data.get("feedback", "")).strip()
+
+        if decision not in ("APPROVE", "REJECT"):
+            raise ValidationError({
+                "decision": "Choose APPROVE or REJECT."
+            })
+
+        if decision == "REJECT" and not feedback:
+            raise ValidationError({
+                "feedback": "Feedback is required when rejecting a question."
+            })
+
+        if decision == "APPROVE":
+            options = list(submission.options.all())
+
+            if not 2 <= len(options) <= 5:
+                raise ValidationError(
+                    "The submission must contain between 2 and 5 options."
+                )
+
+            if sum(1 for option in options if option.is_correct) != 1:
+                raise ValidationError(
+                    "The submission must have exactly one correct answer."
+                )
+
+            official_question = Question.objects.create(
+                category=submission.examination.competition_category,
+                question_text=submission.question_text,
+                explanation=submission.explanation,
+                difficulty=submission.difficulty,
+                marks=submission.marks,
+                is_active=True,
+            )
+
+            for option in options:
+                AnswerOption.objects.create(
+                    question=official_question,
+                    option_label=option.option_label,
+                    option_text=option.option_text,
+                    is_correct=option.is_correct,
+                )
+
+            submission.approved_question = official_question
+            submission.status = TeacherQuestionSubmission.Status.APPROVED
+            submission.review_feedback = feedback
+
+        else:
+            submission.status = TeacherQuestionSubmission.Status.REJECTED
+            submission.review_feedback = feedback
+
+        submission.reviewed_by = request.user
+        submission.reviewed_at = timezone.now()
+        submission.save()
+
+        return Response(
+            TeacherQuestionSubmissionSerializer(submission).data
         )

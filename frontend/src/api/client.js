@@ -6,12 +6,18 @@ const API_BASE_URL =
 const ACCESS_TOKEN_KEY = "bearilly_access_token";
 const REFRESH_TOKEN_KEY = "bearilly_refresh_token";
 
+let refreshPromise = null;
+
 /* =========================================
    AUTHENTICATION AND SESSION
 ========================================= */
 
 export function getAccessToken() {
   return sessionStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export function getRefreshToken() {
+  return sessionStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
 export function saveTokens(data) {
@@ -57,6 +63,74 @@ function extractError(data) {
   );
 }
 
+/* =========================================
+   AUTOMATIC JWT ACCESS-TOKEN REFRESH
+========================================= */
+
+async function refreshAccessToken() {
+  const refreshToken = getRefreshToken();
+
+  if (!refreshToken) {
+    logout();
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  // Prevent multiple simultaneous requests from refreshing at once.
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/accounts/token/refresh/`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            refresh: refreshToken,
+          }),
+        }
+      );
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.access) {
+        logout();
+
+        throw new Error(
+          extractError(data) ||
+            "Your session has expired. Please sign in again."
+        );
+      }
+
+      // Save the new access token and any rotated refresh token.
+      saveTokens(data);
+
+      return data.access;
+    } catch (error) {
+      logout();
+
+      throw new Error(
+        error.message ||
+          "Unable to renew your session. Please sign in again."
+      );
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+/* =========================================
+   API REQUEST HANDLER
+   Supports JSON and FormData.
+   Automatically retries after token refresh.
+========================================= */
+
 export async function apiRequest(
   endpoint,
   {
@@ -66,28 +140,47 @@ export async function apiRequest(
     headers = {},
   } = {}
 ) {
-  const requestHeaders = { ...headers };
+  const isFormData =
+    typeof FormData !== "undefined" && body instanceof FormData;
 
-  if (body !== undefined && !(body instanceof FormData)) {
-    requestHeaders["Content-Type"] = "application/json";
+  async function sendRequest(token) {
+    const requestHeaders = { ...headers };
+
+    if (body !== undefined && !isFormData) {
+      requestHeaders["Content-Type"] = "application/json";
+    }
+
+    if (auth && token) {
+      requestHeaders.Authorization = `Bearer ${token}`;
+    } else {
+      delete requestHeaders.Authorization;
+    }
+
+    return fetch(`${API_BASE_URL}${endpoint}`, {
+      method,
+      headers: requestHeaders,
+      body:
+        body === undefined
+          ? undefined
+          : isFormData
+            ? body
+            : JSON.stringify(body),
+    });
   }
 
-  const token = getAccessToken();
+  let token = getAccessToken();
 
-  if (auth && token) {
-    requestHeaders.Authorization = `Bearer ${token}`;
+  let response = await sendRequest(token);
+
+  // If the access token expired, renew it and retry once.
+  if (response.status === 401 && auth && endpoint !== "/accounts/token/refresh/") {
+    try {
+      token = await refreshAccessToken();
+      response = await sendRequest(token);
+    } catch (error) {
+      throw error;
+    }
   }
-
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    method,
-    headers: requestHeaders,
-    body:
-      body === undefined
-        ? undefined
-        : body instanceof FormData
-          ? body
-          : JSON.stringify(body),
-  });
 
   const data =
     response.status === 204
@@ -117,7 +210,10 @@ export async function loginStudent(username, password) {
   const data = await apiRequest("/accounts/login/", {
     method: "POST",
     auth: false,
-    body: { username, password },
+    body: {
+      username,
+      password,
+    },
   });
 
   saveTokens(data);
@@ -126,6 +222,22 @@ export async function loginStudent(username, password) {
 
 export async function getStudentProfile() {
   return apiRequest("/accounts/profile/");
+}
+
+/* =========================================
+   SHARED ACCOUNT PROFILE
+   Student, Teacher and Guardian
+========================================= */
+
+export async function getAccountProfile() {
+  return apiRequest("/accounts/profile/");
+}
+
+export async function updateAccountProfile(profileData) {
+  return apiRequest("/accounts/profile/", {
+    method: "PATCH",
+    body: profileData,
+  });
 }
 
 /* =========================================
@@ -156,7 +268,9 @@ export async function getCompetitions() {
 export async function getCompetitionDetails(slug) {
   return apiRequest(
     `/competitions/${encodeURIComponent(slug)}/`,
-    { auth: false }
+    {
+      auth: false,
+    }
   );
 }
 
@@ -346,13 +460,6 @@ export async function getVideoAssessment(submissionId) {
 }
 
 /* =========================================
-   API CONFIGURATION
-========================================= */
-
-export { API_BASE_URL };
-
-
-/* =========================================
    GUARDIAN PORTAL
 ========================================= */
 
@@ -382,31 +489,29 @@ export async function createAdminGuardianLink(linkData) {
 }
 
 export async function updateAdminGuardianLink(linkId, linkData) {
-  return apiRequest(`/students/admin/guardian-links/${linkId}/`, {
-    method: "PATCH",
-    body: linkData,
-  });
+  return apiRequest(
+    `/students/admin/guardian-links/${linkId}/`,
+    {
+      method: "PATCH",
+      body: linkData,
+    }
+  );
 }
-
 
 /* =========================================
    YOUNG CREATORS STUDIO
 ========================================= */
 
-// Public product categories
 export async function getProductCategories() {
   return apiRequest("/products/categories/", {
     auth: false,
   });
 }
 
-// Student's submitted products and drafts
 export async function getMyProducts() {
   return apiRequest("/products/");
 }
 
-// Create a product, including an uploaded image or file.
-// Pass FormData so the browser handles multipart encoding.
 export async function createStudentProduct(productData) {
   return apiRequest("/products/", {
     method: "POST",
@@ -414,19 +519,16 @@ export async function createStudentProduct(productData) {
   });
 }
 
-// Retrieve one of the student's own products
 export async function getMyProduct(productId) {
   return apiRequest(`/products/${productId}/`);
 }
 
-// Submit a draft product for administrator review
 export async function submitMyProduct(productId) {
   return apiRequest(`/products/${productId}/submit/`, {
     method: "POST",
   });
 }
 
-// Public marketplace
 export async function getPublishedProducts(categoryId = "") {
   const query = categoryId
     ? `?category=${encodeURIComponent(categoryId)}`
@@ -437,7 +539,6 @@ export async function getPublishedProducts(categoryId = "") {
   });
 }
 
-// Public marketplace product details
 export async function getPublishedProduct(productId) {
   return apiRequest(`/products/marketplace/${productId}/`, {
     auth: false,
@@ -456,25 +557,97 @@ export async function getAdminProducts(productStatus = "") {
   return apiRequest(`/products/admin/products/${query}`);
 }
 
-export async function reviewStudentProduct(productId, decision, feedback = "") {
-  return apiRequest(`/products/admin/products/${productId}/review/`, {
-    method: "POST",
-    body: {
-      decision,
-      feedback,
-    },
-  });
+export async function reviewStudentProduct(
+  productId,
+  decision,
+  feedback = ""
+) {
+  return apiRequest(
+    `/products/admin/products/${productId}/review/`,
+    {
+      method: "POST",
+      body: {
+        decision,
+        feedback,
+      },
+    }
+  );
 }
 
 export async function publishStudentProduct(productId) {
-  return apiRequest(`/products/admin/products/${productId}/publish/`, {
-    method: "POST",
-  });
+  return apiRequest(
+    `/products/admin/products/${productId}/publish/`,
+    {
+      method: "POST",
+    }
+  );
 }
 
 export async function archiveStudentProduct(productId) {
-  return apiRequest(`/products/admin/products/${productId}/archive/`, {
+  return apiRequest(
+    `/products/admin/products/${productId}/archive/`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+/* =========================================
+   TEACHER QUESTION WORKSPACE
+========================================= */
+
+export async function getTeacherQuestionSubmissions() {
+  return apiRequest("/teachers/question-submissions/");
+}
+
+export async function createTeacherQuestionSubmission(questionData) {
+  return apiRequest("/teachers/question-submissions/", {
     method: "POST",
+    body: questionData,
   });
 }
 
+export async function updateTeacherQuestionSubmission(
+  submissionId,
+  questionData
+) {
+  return apiRequest(
+    `/teachers/question-submissions/${submissionId}/`,
+    {
+      method: "PATCH",
+      body: questionData,
+    }
+  );
+}
+
+export async function submitTeacherQuestionSubmission(submissionId) {
+  return apiRequest(
+    `/teachers/question-submissions/${submissionId}/submit/`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function reviewTeacherQuestionSubmission(
+  submissionId,
+  decision,
+  feedback = ""
+) {
+  return apiRequest(
+    `/teachers/admin/question-submissions/${submissionId}/review/`,
+    {
+      method: "POST",
+      body: {
+        decision,
+        feedback,
+      },
+    }
+  );
+}
+
+/* =========================================
+   API CONFIGURATION
+========================================= */
+
+export { API_BASE_URL };

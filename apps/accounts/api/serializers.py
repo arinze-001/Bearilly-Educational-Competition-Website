@@ -44,9 +44,7 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop("password_confirm")
-
         password = validated_data.pop("password")
-
         validated_data["role"] = User.Role.STUDENT
 
         user = User(**validated_data)
@@ -57,6 +55,13 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    profile_picture = serializers.ImageField(
+        required=False,
+        allow_null=True,
+    )
+
+    profile_picture_url = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = (
@@ -67,5 +72,45 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "last_name",
             "phone_number",
             "role",
+            "profile_picture",
+            "profile_picture_url",
+            "is_email_verified",
         )
-        read_only_fields = fields
+        read_only_fields = (
+            "id",
+            "username",
+            "email",
+            "role",
+            "profile_picture_url",
+            "is_email_verified",
+        )
+
+    def get_profile_picture_url(self, obj):
+        if not obj.profile_picture:
+            return None
+
+        request = self.context.get("request")
+        picture_url = obj.profile_picture.url
+
+        if request:
+            return request.build_absolute_uri(picture_url)
+
+        return picture_url
+
+    def validate_profile_picture(self, image):
+        if image is None:
+            return image
+
+        allowed_types = ("image/jpeg", "image/png", "image/webp")
+
+        if image.content_type not in allowed_types:
+            raise serializers.ValidationError(
+                "Only JPEG, PNG and WEBP images are allowed."
+            )
+
+        if image.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError(
+                "Profile pictures must not exceed 5 MB."
+            )
+
+        return image

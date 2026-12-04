@@ -12,6 +12,7 @@ import {
   getExaminations,
 } from "./api/client";
 import "./TeacherManagement.css";
+import QuestionApprovals from "./QuestionApprovals";
 
 const initialForm = {
   username: "",
@@ -265,14 +266,17 @@ export default function TeacherManagement({ onBack }) {
           <span>Total Teachers</span>
           <strong>{teachers.length}</strong>
         </article>
+
         <article className="teacher-stat-card">
           <span>Active Teachers</span>
           <strong>{activeTeachers.length}</strong>
         </article>
+
         <article className="teacher-stat-card">
           <span>Competition Assignments</span>
           <strong>{competitionAssignments.length}</strong>
         </article>
+
         <article className="teacher-stat-card">
           <span>Examination Assignments</span>
           <strong>{examinationAssignments.length}</strong>
@@ -320,12 +324,23 @@ export default function TeacherManagement({ onBack }) {
         >
           Examination Assignments
         </button>
+
+        <button
+          className={activeTab === "approvals" ? "active" : ""}
+          onClick={() => {
+            clearMessages();
+            setActiveTab("approvals");
+          }}
+        >
+          Question Approvals
+        </button>
       </div>
 
       {activeTab === "teachers" && (
         <div className="teacher-panel">
           <div className="teacher-panel-heading">
             <h2>Teacher Directory</h2>
+
             <button
               className="button button-primary"
               onClick={() => {
@@ -356,6 +371,7 @@ export default function TeacherManagement({ onBack }) {
                     <th>Action</th>
                   </tr>
                 </thead>
+
                 <tbody>
                   {teachers.map((teacher) => (
                     <tr key={teacher.id}>
@@ -399,44 +415,47 @@ export default function TeacherManagement({ onBack }) {
       {activeTab === "form" && (
         <div className="teacher-panel">
           <h2>
-            {editingTeacher ? "Update Teacher Profile" : "Create Teacher Account"}
+            {editingTeacher
+              ? "Update Teacher Profile"
+              : "Create Teacher Account"}
           </h2>
 
           <form className="teacher-form" onSubmit={handleSubmit}>
             {!editingTeacher && (
-              <>
-                <div className="teacher-form-section">
-                  <h3>Account Credentials</h3>
-                  <div className="teacher-form-grid">
-                    <label>
-                      Username *
-                      <input
-                        required
-                        value={form.username}
-                        onChange={(event) =>
-                          updateField("username", event.target.value)
-                        }
-                      />
-                    </label>
-                    <label>
-                      Temporary Password *
-                      <input
-                        type="password"
-                        required
-                        minLength="8"
-                        value={form.password}
-                        onChange={(event) =>
-                          updateField("password", event.target.value)
-                        }
-                      />
-                    </label>
-                  </div>
+              <div className="teacher-form-section">
+                <h3>Account Credentials</h3>
+
+                <div className="teacher-form-grid">
+                  <label>
+                    Username *
+                    <input
+                      required
+                      value={form.username}
+                      onChange={(event) =>
+                        updateField("username", event.target.value)
+                      }
+                    />
+                  </label>
+
+                  <label>
+                    Temporary Password *
+                    <input
+                      type="password"
+                      required
+                      minLength="8"
+                      value={form.password}
+                      onChange={(event) =>
+                        updateField("password", event.target.value)
+                      }
+                    />
+                  </label>
                 </div>
-              </>
+              </div>
             )}
 
             <div className="teacher-form-section">
               <h3>Personal Information</h3>
+
               <div className="teacher-form-grid">
                 <label>
                   First Name *
@@ -448,6 +467,7 @@ export default function TeacherManagement({ onBack }) {
                     }
                   />
                 </label>
+
                 <label>
                   Last Name *
                   <input
@@ -458,6 +478,7 @@ export default function TeacherManagement({ onBack }) {
                     }
                   />
                 </label>
+
                 <label>
                   Email Address *
                   <input
@@ -469,6 +490,7 @@ export default function TeacherManagement({ onBack }) {
                     }
                   />
                 </label>
+
                 <label>
                   Phone Number
                   <input
@@ -478,6 +500,7 @@ export default function TeacherManagement({ onBack }) {
                     }
                   />
                 </label>
+
                 <label>
                   Date of Birth
                   <input
@@ -488,6 +511,7 @@ export default function TeacherManagement({ onBack }) {
                     }
                   />
                 </label>
+
                 <label>
                   Employment Date
                   <input
@@ -503,6 +527,7 @@ export default function TeacherManagement({ onBack }) {
 
             <div className="teacher-form-section">
               <h3>Professional Information</h3>
+
               <div className="teacher-form-grid">
                 <label>
                   Qualification
@@ -514,6 +539,7 @@ export default function TeacherManagement({ onBack }) {
                     placeholder="Example: B.Ed, M.Ed"
                   />
                 </label>
+
                 <label>
                   Specialization
                   <input
@@ -524,6 +550,7 @@ export default function TeacherManagement({ onBack }) {
                     placeholder="Example: Mathematics"
                   />
                 </label>
+
                 <label className="teacher-form-full">
                   School / Institution
                   <input
@@ -533,6 +560,7 @@ export default function TeacherManagement({ onBack }) {
                     }
                   />
                 </label>
+
                 <label className="teacher-form-full">
                   Address
                   <textarea
@@ -543,6 +571,7 @@ export default function TeacherManagement({ onBack }) {
                     }
                   />
                 </label>
+
                 <label className="teacher-form-full">
                   Professional Biography
                   <textarea
@@ -567,6 +596,7 @@ export default function TeacherManagement({ onBack }) {
               >
                 Cancel
               </button>
+
               <button
                 type="submit"
                 className="button button-primary"
@@ -627,13 +657,16 @@ export default function TeacherManagement({ onBack }) {
 
             <button
               className="button button-primary"
-              disabled={saving || !activeTeachers.length || !categories.length}
+              disabled={
+                saving || !activeTeachers.length || !categories.length
+              }
             >
               {saving ? "Assigning..." : "Assign Teacher"}
             </button>
           </form>
 
           <h3>Existing Competition Assignments</h3>
+
           {competitionAssignments.length === 0 ? (
             <p>No competition assignments have been created.</p>
           ) : (
@@ -695,13 +728,16 @@ export default function TeacherManagement({ onBack }) {
 
             <button
               className="button button-primary"
-              disabled={saving || !activeTeachers.length || !examinations.length}
+              disabled={
+                saving || !activeTeachers.length || !examinations.length
+              }
             >
               {saving ? "Assigning..." : "Assign Teacher"}
             </button>
           </form>
 
           <h3>Existing Examination Assignments</h3>
+
           {examinationAssignments.length === 0 ? (
             <p>No examination assignments have been created.</p>
           ) : (
@@ -714,6 +750,12 @@ export default function TeacherManagement({ onBack }) {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === "approvals" && (
+        <div className="teacher-panel">
+          <QuestionApprovals />
         </div>
       )}
 

@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Examinations from "./Examinations";
 import VideoSubmissions from "./VideoSubmissions";
 import TeacherManagement from "./TeacherManagement";
+import TeacherQuestionWorkspace from "./TeacherQuestionWorkspace";
 import GuardianPortal from "./GuardianPortal";
+import ProfilePictureSettings from "./ProfilePictureSettings";
 import YoungCreatorsStudio from "./YoungCreatorsStudio";
 
 import {
@@ -102,6 +104,7 @@ function isStudent(account) {
 
 function App() {
   const [page, setPage] = useState("home");
+  const [sessionReady, setSessionReady] = useState(false);
 
   const [user, setUser] = useState(null);
   const [studentDetails, setStudentDetails] = useState(null);
@@ -242,21 +245,108 @@ function App() {
     }
   }
 
-  /* =========================================
-     SESSION RESTORATION
+  
+  /*=========================================
+     SESSION RESTORATION AND PAGE MEMORY
   ========================================= */
 
   useEffect(() => {
     async function restoreSession() {
-      if (!getAccessToken()) return;
+      if (!getAccessToken()) {
+        setSessionReady(true);
+        return;
+      }
 
       try {
+        const savedPage = sessionStorage.getItem(
+          "bearilly_current_page"
+        );
+
+        const savedCompetitionData = sessionStorage.getItem(
+          "bearilly_selected_competition"
+        );
+
+        let savedCompetition = null;
+
+        if (savedCompetitionData) {
+          try {
+            savedCompetition = JSON.parse(savedCompetitionData);
+
+            if (
+              savedCompetition &&
+              typeof savedCompetition === "object"
+            ) {
+              setSelectedCompetition(savedCompetition);
+            } else {
+              savedCompetition = null;
+            }
+          } catch {
+            savedCompetition = null;
+          }
+        }
+
         const account = await getStudentProfile();
+
         setUser(account);
 
+        // First establish the correct account dashboard.
         await openAccountDashboard(account);
+
+        // Only restore pages permitted for the account role.
+        let allowedPages = [];
+
+        if (isAdministrator(account)) {
+          allowedPages = [
+            "admin-dashboard",
+            "teacher-management",
+            "young-creators",
+          ];
+        } else if (isTeacher(account)) {
+          allowedPages = ["teacher-dashboard"];
+        } else if (isGuardian(account)) {
+          allowedPages = ["guardian-dashboard"];
+        } else if (isStudent(account)) {
+          allowedPages = [
+            "dashboard",
+            "student-profile",
+            "competitions",
+            "competition-details",
+            "examinations",
+            "video-submissions",
+            "young-creators",
+          ];
+        }
+
+        if (savedPage && allowedPages.includes(savedPage)) {
+          if (
+            savedPage === "competition-details" &&
+            !savedCompetition
+          ) {
+            // A competition details page needs its selected competition.
+            setPage("competitions");
+            loadCompetitions();
+          } else {
+            setPage(savedPage);
+
+            if (savedPage === "competitions") {
+              loadCompetitions();
+            }
+
+            if (
+              savedPage === "competition-details" &&
+              isStudent(account)
+            ) {
+              loadMyRegistrations().catch((err) => {
+                setError(err.message);
+              });
+            }
+          }
+        }
       } catch (err) {
         logout();
+
+        sessionStorage.removeItem("bearilly_current_page");
+        sessionStorage.removeItem("bearilly_selected_competition");
 
         setUser(null);
         setStudentDetails(null);
@@ -266,11 +356,35 @@ function App() {
           err.message ||
             "Your session has expired. Please sign in again."
         );
+      } finally {
+        setSessionReady(true);
       }
     }
 
     restoreSession();
   }, []);
+
+  /* =========================================
+     SAVE CURRENT PAGE AND SELECTION
+  ========================================= */
+
+  useEffect(() => {
+    if (!sessionReady || !getAccessToken()) {
+      return;
+    }
+
+    sessionStorage.setItem("bearilly_current_page", page);
+
+    if (selectedCompetition) {
+      sessionStorage.setItem(
+        "bearilly_selected_competition",
+        JSON.stringify(selectedCompetition)
+      );
+    } else {
+      sessionStorage.removeItem("bearilly_selected_competition");
+    }
+  }, [page, selectedCompetition, sessionReady]);
+
 
   /* =========================================
      NAVIGATION
@@ -581,26 +695,31 @@ function App() {
      LOGOUT
   ========================================= */
 
-  function handleLogout() {
-    logout();
+  
+function handleLogout() {
+  logout();
 
-    setUser(null);
-    setStudentDetails(null);
-    setTeacherProfile(null);
+  sessionStorage.removeItem("bearilly_current_page");
+  sessionStorage.removeItem("bearilly_selected_competition");
 
-    setTeacherCompetitionAssignments([]);
-    setTeacherExaminationAssignments([]);
+  setUser(null);
+  setStudentDetails(null);
+  setTeacherProfile(null);
 
-    setRegistrations([]);
-    setSelectedCompetition(null);
-    setSelectedCategoryId("");
+  setTeacherCompetitionAssignments([]);
+  setTeacherExaminationAssignments([]);
 
-    setPage("home");
-    setProfileForm({ ...initialProfileForm });
+  setRegistrations([]);
+  setSelectedCompetition(null);
+  setSelectedCategoryId("");
 
-    setMessage("You have been logged out successfully.");
-    setError("");
-  }
+  setPage("home");
+  setProfileForm({ ...initialProfileForm });
+
+  setMessage("You have been logged out successfully.");
+  setError("");
+}
+
 
   /* =========================================
      DISPLAY VALUES
@@ -747,7 +866,7 @@ function App() {
             <section className="hero-section">
               <div className="hero-content">
                 <span className="eyebrow">
-                  LEARN · COMPETE · EXCEL
+                  LEARN Â· COMPETE Â· EXCEL
                 </span>
 
                 <h1>
@@ -781,7 +900,7 @@ function App() {
                 </div>
 
                 <div className="hero-note">
-                  <span>✦</span> Knowledge opens doors. Excellence
+                  <span>âœ¦</span> Knowledge opens doors. Excellence
                   creates opportunities.
                 </div>
               </div>
@@ -791,7 +910,7 @@ function App() {
                 <div className="hero-decoration decoration-two"></div>
 
                 <div className="hero-card">
-                  <div className="hero-card-icon">✦</div>
+                  <div className="hero-card-icon">âœ¦</div>
                   <span>YOUR JOURNEY STARTS HERE</span>
                   <h2>Think Big.</h2>
                   <h2 className="gold-text">Achieve More.</h2>
@@ -1235,7 +1354,7 @@ function App() {
                 </p>
               </div>
 
-              <span className="status-pill">● Administrator Access</span>
+              <span className="status-pill">â— Administrator Access</span>
             </div>
 
             <div className="dashboard-grid">
@@ -1356,7 +1475,7 @@ function App() {
                 className="button button-outline"
                 onClick={() => navigate("admin-dashboard")}
               >
-                ← Back to Admin Dashboard
+                ← Back to Admin Dashboard
               </button>
             </div>
 
@@ -1380,8 +1499,10 @@ function App() {
                 </p>
               </div>
 
-              <span className="status-pill">● Teacher Account</span>
+              <span className="status-pill">â— Teacher Account</span>
             </div>
+
+            <ProfilePictureSettings user={user} onUpdated={setUser} />
 
             <div className="dashboard-grid">
               <article className="dashboard-card">
@@ -1497,7 +1618,9 @@ function App() {
                 </button>
               </article>
             </div>
-
+            <TeacherQuestionWorkspace
+  examinationAssignments={teacherExaminationAssignments}
+/>
             <div className="teacher-management-footer">
               <button
                 className="button button-outline"
@@ -1517,10 +1640,13 @@ function App() {
         ===================================== */}
 
         {page === "guardian-dashboard" && isGuardian(user) && (
-          <GuardianPortal
-            user={user}
-            onBack={() => navigate("home")}
-          />
+          <>
+            <ProfilePictureSettings user={user} onUpdated={setUser} />
+            <GuardianPortal
+              user={user}
+              onBack={() => navigate("home")}
+            />
+          </>
         )}
 
         {/* =====================================
@@ -1561,8 +1687,10 @@ function App() {
                 </p>
               </div>
 
-              <span className="status-pill">● Account Active</span>
+              <span className="status-pill">â— Account Active</span>
             </div>
+
+            <ProfilePictureSettings user={user} onUpdated={setUser} />
 
             <div className="dashboard-grid">
               <article className="dashboard-card">
@@ -1844,7 +1972,7 @@ function App() {
               className="button button-outline"
               onClick={returnToCompetitions}
             >
-              ← Back to Competitions
+              ← Back to Competitions
             </button>
 
             <div className="form-page">
@@ -2115,7 +2243,7 @@ function App() {
         </p>
 
         <small>
-          © {new Date().getFullYear()} BEARILLY Educational Competition.
+          Â© {new Date().getFullYear()} BEARILLY Educational Competition.
           All rights reserved.
         </small>
       </footer>
@@ -2124,3 +2252,4 @@ function App() {
 }
 
 export default App;
+

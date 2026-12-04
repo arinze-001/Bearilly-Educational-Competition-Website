@@ -23,8 +23,12 @@ class User(AbstractUser):
         blank=True,
     )
 
-    email = models.EmailField(
-        unique=True,
+    email = models.EmailField(unique=True)
+
+    profile_picture = models.ImageField(
+        upload_to="profile_pictures/%Y/%m/",
+        blank=True,
+        null=True,
     )
 
     is_email_verified = models.BooleanField(default=False)

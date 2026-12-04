@@ -135,3 +135,6 @@ EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+# User-uploaded media files
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "bearilly" / "media"

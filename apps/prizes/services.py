@@ -68,7 +68,7 @@ def get_student_profile(user):
 
 
 def update_prize_availability(prize):
-    """Synchronize prize availability with stock and publication status."""
+    """Persist inventory and synchronize prize availability."""
 
     if not prize.is_published or not prize.category.is_active:
         prize.availability = Prize.Availability.INACTIVE
@@ -81,6 +81,7 @@ def update_prize_availability(prize):
 
     prize.save(
         update_fields=[
+            "quantity_available",
             "availability",
             "updated_at",
         ]

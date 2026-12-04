@@ -3,13 +3,17 @@ import secrets
 
 from django.contrib.auth import get_user_model, password_validation
 from django.db import transaction
+
 from rest_framework import serializers
 
 from apps.teachers.models import (
     TeacherProfile,
     TeacherCompetitionAssignment,
     TeacherExaminationAssignment,
+    TeacherQuestionSubmission,
+    TeacherQuestionOption,
 )
+
 
 User = get_user_model()
 
@@ -185,10 +189,12 @@ class TeacherCompetitionAssignmentSerializer(serializers.ModelSerializer):
         source="teacher.user.get_full_name",
         read_only=True,
     )
+
     competition_name = serializers.CharField(
         source="category.competition.name",
         read_only=True,
     )
+
     category_name = serializers.StringRelatedField(
         source="category",
         read_only=True,
@@ -213,6 +219,7 @@ class TeacherExaminationAssignmentSerializer(serializers.ModelSerializer):
         source="teacher.user.get_full_name",
         read_only=True,
     )
+
     examination_title = serializers.CharField(
         source="examination.title",
         read_only=True,
@@ -229,3 +236,229 @@ class TeacherExaminationAssignmentSerializer(serializers.ModelSerializer):
             "assigned_at",
         )
         read_only_fields = ("id", "assigned_at")
+
+
+class TeacherQuestionOptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TeacherQuestionOption
+        fields = (
+            "id",
+            "option_label",
+            "option_text",
+            "is_correct",
+        )
+        read_only_fields = ("id",)
+
+
+class TeacherQuestionSubmissionSerializer(serializers.ModelSerializer):
+    options = TeacherQuestionOptionSerializer(many=True)
+
+    examination_title = serializers.CharField(
+        source="examination.title",
+        read_only=True,
+    )
+
+    category_name = serializers.CharField(
+        source="examination.competition_category",
+        read_only=True,
+    )
+
+    # Corrected: do not specify source equal to the field name.
+    approved_question_id = serializers.IntegerField(
+        read_only=True,
+        allow_null=True,
+    )
+
+    teacher_name = serializers.CharField(
+        source="teacher.user.get_full_name",
+        read_only=True,
+    )
+
+    class Meta:
+        model = TeacherQuestionSubmission
+        fields = (
+            "id",
+            "teacher_name",
+            "examination",
+            "examination_title",
+            "category_name",
+            "question_text",
+            "explanation",
+            "difficulty",
+            "marks",
+            "options",
+            "status",
+            "review_feedback",
+            "reviewed_at",
+            "approved_question_id",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "teacher_name",
+            "status",
+            "review_feedback",
+            "reviewed_at",
+            "approved_question_id",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_options(self, value):
+        if not 2 <= len(value) <= 5:
+            raise serializers.ValidationError(
+                "A question must have between 2 and 5 answer options."
+            )
+
+        labels = [
+            item["option_label"].strip().upper()
+            for item in value
+        ]
+
+        if any(not label for label in labels):
+            raise serializers.ValidationError(
+                "Every answer option must have a label."
+            )
+
+        if len(labels) != len(set(labels)):
+            raise serializers.ValidationError(
+                "Answer option labels must be unique."
+            )
+
+        correct_count = sum(
+            1 for item in value if item.get("is_correct", False)
+        )
+
+        if correct_count != 1:
+            raise serializers.ValidationError(
+                "Exactly one answer option must be marked correct."
+            )
+
+        return value
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+
+        if not request or not request.user.is_authenticated:
+            raise serializers.ValidationError(
+                "Authentication is required."
+            )
+
+        teacher = TeacherProfile.objects.filter(
+            user=request.user,
+            is_active=True,
+            user__is_active=True,
+        ).first()
+
+        if not teacher:
+            raise serializers.ValidationError(
+                "An active teacher profile is required."
+            )
+
+        examination = attrs.get(
+            "examination",
+            getattr(self.instance, "examination", None),
+        )
+
+        if examination is None:
+            raise serializers.ValidationError({
+                "examination": "An examination is required."
+            })
+
+        has_examination_assignment = (
+            TeacherExaminationAssignment.objects.filter(
+                teacher=teacher,
+                examination=examination,
+            ).exists()
+        )
+
+        has_category_assignment = (
+            TeacherCompetitionAssignment.objects.filter(
+                teacher=teacher,
+                category=examination.competition_category,
+            ).exists()
+        )
+
+        if not (
+            has_examination_assignment or has_category_assignment
+        ):
+            raise serializers.ValidationError({
+                "examination": (
+                    "You must be assigned to this examination "
+                    "or its competition category before submitting questions."
+                )
+            })
+
+        if self.instance:
+            if self.instance.status not in (
+                TeacherQuestionSubmission.Status.DRAFT,
+                TeacherQuestionSubmission.Status.REJECTED,
+            ):
+                raise serializers.ValidationError(
+                    "Only draft or rejected submissions can be edited."
+                )
+
+            if examination != self.instance.examination:
+                raise serializers.ValidationError({
+                    "examination": (
+                        "The examination cannot be changed after creation."
+                    )
+                })
+
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        options_data = validated_data.pop("options")
+
+        teacher = TeacherProfile.objects.get(
+            user=self.context["request"].user,
+            is_active=True,
+            user__is_active=True,
+        )
+
+        submission = TeacherQuestionSubmission.objects.create(
+            teacher=teacher,
+            **validated_data,
+        )
+
+        for option in options_data:
+            option["option_label"] = (
+                option["option_label"].strip().upper()
+            )
+
+            TeacherQuestionOption.objects.create(
+                submission=submission,
+                **option,
+            )
+
+        return submission
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        options_data = validated_data.pop("options", None)
+
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+
+        instance.status = TeacherQuestionSubmission.Status.DRAFT
+        instance.review_feedback = ""
+        instance.reviewed_by = None
+        instance.reviewed_at = None
+        instance.save()
+
+        if options_data is not None:
+            instance.options.all().delete()
+
+            for option in options_data:
+                option["option_label"] = (
+                    option["option_label"].strip().upper()
+                )
+
+                TeacherQuestionOption.objects.create(
+                    submission=instance,
+                    **option,
+                )
+
+        return instance

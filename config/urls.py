@@ -1,4 +1,6 @@
 
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
@@ -21,6 +23,12 @@ urlpatterns = [
     path(
         "api/v1/students/",
         include("apps.students.api.urls"),
+    ),
+
+    # Teacher Management
+    path(
+        "api/v1/teachers/",
+        include("apps.teachers.api.urls"),
     ),
 
     # Competition Management
@@ -47,19 +55,19 @@ urlpatterns = [
         include("apps.prizes.api.urls"),
     ),
 
-    # Stage Two: Video Submissions and AI Assessment
+    # Video Submissions and AI Assessment
     path(
         "api/v1/submissions/",
         include("apps.submissions.api.urls"),
     ),
 
-    # Stage Three: Student Products and Marketplace
+    # Student Products and Marketplace
     path(
         "api/v1/products/",
         include("apps.products.api.urls"),
     ),
 
-    # Stage Four: Finale, Judging, Rankings and Winners
+    # Finale, Judging, Rankings and Winners
     path(
         "api/v1/finale/",
         include("apps.finale.api.urls"),
@@ -71,3 +79,10 @@ urlpatterns = [
         include("apps.common.api.urls"),
     ),
 ]
+
+# Serve uploaded media files during local development.
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT,
+    )

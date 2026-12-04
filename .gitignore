@@ -13,3 +13,8 @@ staticfiles/
 htmlcov/
 .idea/
 .vscode/
+
+bearilly/
+frontend/node_modules/
+frontend/dist/
+

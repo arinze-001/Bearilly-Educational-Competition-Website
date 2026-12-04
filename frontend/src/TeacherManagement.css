@@ -1,0 +1,349 @@
+
+.teacher-management {
+  width: min(1200px, 94%);
+  margin: 0 auto;
+  padding: 42px 0 70px;
+  color: #263449;
+}
+
+.teacher-management-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 30px;
+}
+
+.teacher-management-heading h1 {
+  margin: 8px 0;
+  color: #0a1e3d;
+  font-size: clamp(28px, 4vw, 38px);
+}
+
+.teacher-management-heading p {
+  color: #64748b;
+  margin: 0;
+}
+
+.teacher-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 28px 0;
+}
+
+.teacher-stat-card {
+  padding: 23px;
+  background: #ffffff;
+  border: 1px solid #e4eaf1;
+  border-radius: 14px;
+  box-shadow: 0 5px 18px rgba(10, 30, 61, 0.045);
+}
+
+.teacher-stat-card span {
+  display: block;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.teacher-stat-card strong {
+  display: block;
+  margin-top: 10px;
+  color: #0a1e3d;
+  font-size: 30px;
+}
+
+.teacher-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 22px;
+  background: #eaf0f7;
+  border-radius: 12px;
+}
+
+.teacher-tabs button {
+  padding: 12px 17px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #52647a;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.teacher-tabs button:hover {
+  color: #0a1e3d;
+  background: #ffffff;
+}
+
+.teacher-tabs button.active {
+  background: #0a1e3d;
+  color: #ffffff;
+}
+
+.teacher-panel {
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e3e9f0;
+  border-radius: 15px;
+  box-shadow: 0 6px 24px rgba(10, 30, 61, 0.045);
+}
+
+.teacher-panel h2 {
+  margin: 0 0 22px;
+  color: #0a1e3d;
+  font-size: 22px;
+}
+
+.teacher-panel h3 {
+  margin: 26px 0 15px;
+  color: #1a4b8c;
+  font-size: 17px;
+}
+
+.teacher-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.teacher-panel-heading h2 {
+  margin: 0;
+}
+
+.teacher-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.teacher-table {
+  width: 100%;
+  min-width: 800px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.teacher-table th {
+  padding: 15px 13px;
+  background: #f4f6f9;
+  color: #52647a;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.teacher-table td {
+  padding: 16px 13px;
+  border-bottom: 1px solid #edf0f4;
+  color: #344256;
+  font-size: 14px;
+}
+
+.teacher-table tbody tr:hover {
+  background: #f9fbfd;
+}
+
+.teacher-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.teacher-status.active {
+  background: #e4f6ec;
+  color: #147a42;
+}
+
+.teacher-status.inactive {
+  background: #fce9e9;
+  color: #b42318;
+}
+
+.teacher-form {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+
+.teacher-form-section {
+  padding: 22px;
+  border: 1px solid #e5eaf0;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.teacher-form-section h3 {
+  margin: 0 0 20px;
+}
+
+.teacher-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px;
+}
+
+.teacher-form-grid label,
+.teacher-assignment-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #344256;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.teacher-form-grid input,
+.teacher-form-grid textarea,
+.teacher-assignment-form select {
+  width: 100%;
+  min-height: 45px;
+  padding: 11px 13px;
+  border: 1px solid #d5dee8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #263449;
+  font: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.teacher-form-grid textarea {
+  resize: vertical;
+}
+
+.teacher-form-grid input:focus,
+.teacher-form-grid textarea:focus,
+.teacher-assignment-form select:focus {
+  border-color: #1a4b8c;
+  box-shadow: 0 0 0 3px rgba(26, 75, 140, 0.1);
+}
+
+.teacher-form-full {
+  grid-column: 1 / -1;
+}
+
+.teacher-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.teacher-assignment-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 18px;
+  padding: 22px;
+  margin-bottom: 28px;
+  border: 1px solid #e5eaf0;
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.teacher-assignment-form button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.teacher-assignment-list {
+  display: grid;
+  gap: 12px;
+}
+
+.teacher-assignment-list article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px;
+  border: 1px solid #e5eaf0;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+
+.teacher-assignment-list strong {
+  color: #0a1e3d;
+}
+
+.teacher-assignment-list span {
+  color: #1a4b8c;
+  font-weight: 600;
+}
+
+.teacher-assignment-list small {
+  color: #64748b;
+}
+
+.teacher-management-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+
+@media (max-width: 850px) {
+  .teacher-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher-management-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 600px) {
+  .teacher-management {
+    width: 92%;
+    padding-top: 28px;
+  }
+
+  .teacher-stat-grid,
+  .teacher-form-grid,
+  .teacher-assignment-form {
+    grid-template-columns: 1fr;
+  }
+
+  .teacher-form-full,
+  .teacher-assignment-form button {
+    grid-column: auto;
+  }
+
+  .teacher-panel {
+    padding: 18px;
+  }
+
+  .teacher-form-section {
+    padding: 16px;
+  }
+
+  .teacher-panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .teacher-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .teacher-tabs button {
+    padding: 11px 8px;
+    font-size: 12px;
+  }
+
+  .teacher-assignment-list article {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

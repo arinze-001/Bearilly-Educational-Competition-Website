@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     # Bearilly applications
     'apps.accounts.apps.AccountsConfig',
     'apps.students.apps.StudentsConfig',
+    'apps.teachers.apps.TeachersConfig',
     'apps.competition.apps.CompetitionConfig',
     'apps.examinations.apps.ExaminationsConfig',
     'apps.results.apps.ResultsConfig',

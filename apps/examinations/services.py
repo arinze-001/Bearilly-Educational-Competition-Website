@@ -19,6 +19,10 @@ from apps.competition.models import CompetitionRegistration
 from apps.results.services import generate_examination_result
 
 
+def format_competition_datetime(value):
+    return timezone.localtime(value).strftime("%d %B %Y at %I:%M %p")
+
+
 @transaction.atomic
 def create_examination_attempt(examination_id, user):
     examination = Examination.objects.select_for_update().filter(
@@ -46,10 +50,36 @@ def create_examination_attempt(examination_id, user):
         return existing_attempt
 
     category = examination.competition_category
+    competition = category.competition
+    current_time = timezone.now()
+
+    if (
+        competition.start_date
+        and current_time < competition.start_date
+    ):
+        opening_time = format_competition_datetime(
+            competition.start_date
+        )
+        raise ValueError(
+            f"This examination has not opened yet. "
+            f"It will open on {opening_time}."
+        )
+
+    if (
+        competition.end_date
+        and current_time >= competition.end_date
+    ):
+        closing_time = format_competition_datetime(
+            competition.end_date
+        )
+        raise ValueError(
+            f"This competition has closed. "
+            f"It closed on {closing_time}."
+        )
 
     registration = CompetitionRegistration.objects.filter(
         student=student,
-        competition=category.competition,
+        competition=competition,
         category=category,
         status=CompetitionRegistration.Status.APPROVED,
     ).exists()

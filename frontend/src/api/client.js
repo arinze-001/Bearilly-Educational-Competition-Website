@@ -75,7 +75,6 @@ async function refreshAccessToken() {
     throw new Error("Your session has expired. Please sign in again.");
   }
 
-  // Prevent multiple simultaneous requests from refreshing at once.
   if (refreshPromise) {
     return refreshPromise;
   }
@@ -106,7 +105,6 @@ async function refreshAccessToken() {
         );
       }
 
-      // Save the new access token and any rotated refresh token.
       saveTokens(data);
 
       return data.access;
@@ -172,8 +170,11 @@ export async function apiRequest(
 
   let response = await sendRequest(token);
 
-  // If the access token expired, renew it and retry once.
-  if (response.status === 401 && auth && endpoint !== "/accounts/token/refresh/") {
+  if (
+    response.status === 401 &&
+    auth &&
+    endpoint !== "/accounts/token/refresh/"
+  ) {
     try {
       token = await refreshAccessToken();
       response = await sendRequest(token);
@@ -203,6 +204,20 @@ export async function registerStudent(formData) {
     method: "POST",
     auth: false,
     body: formData,
+  });
+}
+
+/* =========================================
+   STUDENT EMAIL VERIFICATION
+========================================= */
+
+export async function resendVerificationEmail(email) {
+  return apiRequest("/accounts/resend-verification/", {
+    method: "POST",
+    auth: false,
+    body: {
+      email,
+    },
   });
 }
 

@@ -1,5 +1,6 @@
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -8,6 +9,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import User
 from apps.competition.models import Competition, CompetitionCategory
 from apps.examinations.models import Examination
+from apps.examinations.services import create_examination_attempt
 
 
 class ExaminationAPITests(TestCase):
@@ -107,3 +109,50 @@ class ExaminationAPITests(TestCase):
             response.data[0]["title"],
             self.examination.title,
         )
+
+    @patch("apps.examinations.services.ExaminationAttempt.objects.filter")
+    @patch("apps.examinations.services.StudentProfile.objects.filter")
+    def test_student_cannot_start_examination_before_competition_opens(
+        self,
+        mock_student_filter,
+        mock_attempt_filter,
+    ):
+        mock_student_filter.return_value.first.return_value = object()
+        mock_attempt_filter.return_value.first.return_value = None
+
+        with self.assertRaisesMessage(
+            ValueError,
+            "This examination has not opened yet.",
+        ):
+            create_examination_attempt(
+                self.examination.id,
+                self.user,
+            )
+
+    @patch("apps.examinations.services.ExaminationAttempt.objects.filter")
+    @patch("apps.examinations.services.StudentProfile.objects.filter")
+    def test_student_cannot_start_examination_after_competition_closes(
+        self,
+        mock_student_filter,
+        mock_attempt_filter,
+    ):
+        now = timezone.now()
+
+        self.competition.start_date = now - timedelta(days=20)
+        self.competition.end_date = now - timedelta(days=1)
+
+        self.competition.save(
+            update_fields=["start_date", "end_date"]
+        )
+
+        mock_student_filter.return_value.first.return_value = object()
+        mock_attempt_filter.return_value.first.return_value = None
+
+        with self.assertRaisesMessage(
+            ValueError,
+            "This competition has closed.",
+        ):
+            create_examination_attempt(
+                self.examination.id,
+                self.user,
+            )

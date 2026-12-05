@@ -1,12 +1,11 @@
 
 from django.urls import path
 
-from rest_framework_simplejwt.views import (
-    TokenObtainPairView,
-    TokenRefreshView,
-)
-
 from apps.accounts.api.views import (
+    BearillyTokenObtainPairView,
+    BearillyTokenRefreshView,
+    ResendVerificationEmailView,
+    StudentEmailVerificationView,
     StudentRegistrationView,
     UserProfileView,
 )
@@ -20,13 +19,23 @@ urlpatterns = [
     ),
     path(
         "login/",
-        TokenObtainPairView.as_view(),
+        BearillyTokenObtainPairView.as_view(),
         name="token-obtain-pair",
     ),
     path(
         "token/refresh/",
-        TokenRefreshView.as_view(),
+        BearillyTokenRefreshView.as_view(),
         name="token-refresh",
+    ),
+    path(
+        "verify-email/",
+        StudentEmailVerificationView.as_view(),
+        name="verify-email",
+    ),
+    path(
+        "resend-verification/",
+        ResendVerificationEmailView.as_view(),
+        name="resend-verification",
     ),
     path(
         "profile/",

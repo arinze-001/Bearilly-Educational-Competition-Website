@@ -1,8 +1,14 @@
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer,
+    TokenRefreshSerializer,
+)
+from rest_framework_simplejwt.tokens import RefreshToken
 
 
 User = get_user_model()
@@ -52,6 +58,42 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
         user.save()
 
         return user
+
+
+class BearillyTokenObtainPairSerializer(TokenObtainPairSerializer):
+    def validate(self, attrs):
+        data = super().validate(attrs)
+
+        if (
+            self.user.role == User.Role.STUDENT
+            and not self.user.is_email_verified
+        ):
+            raise AuthenticationFailed(
+                "Please verify your email before logging in. "
+                "Check your inbox for the BEARILLY verification link."
+            )
+
+        return data
+
+
+class BearillyTokenRefreshSerializer(TokenRefreshSerializer):
+    def validate(self, attrs):
+        refresh = RefreshToken(attrs["refresh"])
+        user_id = refresh.get("user_id")
+
+        user = User.objects.filter(pk=user_id).first()
+
+        if (
+            user
+            and user.role == User.Role.STUDENT
+            and not user.is_email_verified
+        ):
+            raise AuthenticationFailed(
+                "Your student email address must be verified "
+                "before your session can be refreshed."
+            )
+
+        return super().validate(attrs)
 
 
 class UserProfileSerializer(serializers.ModelSerializer):

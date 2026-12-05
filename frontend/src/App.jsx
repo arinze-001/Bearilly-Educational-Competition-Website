@@ -20,6 +20,7 @@ import {
   loginStudent,
   logout,
   registerStudent,
+  resendVerificationEmail,
   getMyTeacherProfile,
   getTeacherCompetitionAssignments,
   getTeacherExaminationAssignments,
@@ -125,6 +126,8 @@ function App() {
   const [registrationLoading, setRegistrationLoading] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [resendLoading, setResendLoading] = useState(false);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -135,6 +138,9 @@ function App() {
 
   const [registerForm, setRegisterForm] = useState(initialRegisterForm);
   const [profileForm, setProfileForm] = useState(initialProfileForm);
+
+  // Email address used for verification and resend requests.
+  const [resendEmail, setResendEmail] = useState("");
 
   function clearMessages() {
     setMessage("");
@@ -245,7 +251,6 @@ function App() {
     }
   }
 
-  
   /*=========================================
      SESSION RESTORATION AND PAGE MEMORY
   ========================================= */
@@ -322,7 +327,6 @@ function App() {
             savedPage === "competition-details" &&
             !savedCompetition
           ) {
-            // A competition details page needs its selected competition.
             setPage("competitions");
             loadCompetitions();
           } else {
@@ -385,7 +389,6 @@ function App() {
     }
   }, [page, selectedCompetition, sessionReady]);
 
-
   /* =========================================
      NAVIGATION
   ========================================= */
@@ -446,14 +449,21 @@ function App() {
     setLoading(true);
 
     try {
-      await registerStudent(registerForm);
+      // Preserve the email so the student can request
+      // another verification link from the login page.
+      const registeredEmail = registerForm.email.trim();
+
+      const result = await registerStudent(registerForm);
+
+      setResendEmail(registeredEmail);
 
       setRegisterForm({ ...initialRegisterForm });
 
       setMessage(
-        selectedCompetition
-          ? "Your account has been created. Log in to continue registering for your selected competition."
-          : "Your student account has been created. You can now log in."
+        result?.message ||
+          (result?.email_sent
+            ? "Your account has been created. Please check your email and verify your address."
+            : "Your account has been created, but the verification email could not be sent. Please request another verification email.")
       );
 
       setPage("login");
@@ -461,6 +471,37 @@ function App() {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  /* =========================================
+     RESEND STUDENT VERIFICATION EMAIL
+  ========================================= */
+
+  async function handleResendVerification(event) {
+    event.preventDefault();
+    clearMessages();
+
+    const email = resendEmail.trim();
+
+    if (!email) {
+      setError("Please enter the email address used to register.");
+      return;
+    }
+
+    setResendLoading(true);
+
+    try {
+      const result = await resendVerificationEmail(email);
+
+      setMessage(
+        result?.message ||
+          "If an unverified student account exists for that email address, a verification email will be sent."
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setResendLoading(false);
     }
   }
 
@@ -695,31 +736,29 @@ function App() {
      LOGOUT
   ========================================= */
 
-  
-function handleLogout() {
-  logout();
+  function handleLogout() {
+    logout();
 
-  sessionStorage.removeItem("bearilly_current_page");
-  sessionStorage.removeItem("bearilly_selected_competition");
+    sessionStorage.removeItem("bearilly_current_page");
+    sessionStorage.removeItem("bearilly_selected_competition");
 
-  setUser(null);
-  setStudentDetails(null);
-  setTeacherProfile(null);
+    setUser(null);
+    setStudentDetails(null);
+    setTeacherProfile(null);
 
-  setTeacherCompetitionAssignments([]);
-  setTeacherExaminationAssignments([]);
+    setTeacherCompetitionAssignments([]);
+    setTeacherExaminationAssignments([]);
 
-  setRegistrations([]);
-  setSelectedCompetition(null);
-  setSelectedCategoryId("");
+    setRegistrations([]);
+    setSelectedCompetition(null);
+    setSelectedCategoryId("");
 
-  setPage("home");
-  setProfileForm({ ...initialProfileForm });
+    setPage("home");
+    setProfileForm({ ...initialProfileForm });
 
-  setMessage("You have been logged out successfully.");
-  setError("");
-}
-
+    setMessage("You have been logged out successfully.");
+    setError("");
+  }
 
   /* =========================================
      DISPLAY VALUES
@@ -900,7 +939,7 @@ function handleLogout() {
                 </div>
 
                 <div className="hero-note">
-                  <span>âœ¦</span> Knowledge opens doors. Excellence
+                  <span>✦</span> Knowledge opens doors. Excellence
                   creates opportunities.
                 </div>
               </div>
@@ -910,7 +949,7 @@ function handleLogout() {
                 <div className="hero-decoration decoration-two"></div>
 
                 <div className="hero-card">
-                  <div className="hero-card-icon">âœ¦</div>
+                  <div className="hero-card-icon">✦</div>
                   <span>YOUR JOURNEY STARTS HERE</span>
                   <h2>Think Big.</h2>
                   <h2 className="gold-text">Achieve More.</h2>
@@ -1133,7 +1172,7 @@ function handleLogout() {
         )}
 
         {/* =====================================
-            SHARED LOGIN
+            SHARED LOGIN AND EMAIL VERIFICATION
         ===================================== */}
 
         {page === "login" && (
@@ -1194,6 +1233,45 @@ function handleLogout() {
                 </button>
               </p>
             </form>
+
+            {/* RESEND VERIFICATION EMAIL */}
+
+            <div className="auth-form compact-form verification-form">
+              <div className="form-intro">
+                <span className="eyebrow">EMAIL VERIFICATION</span>
+                <h2>Didn't receive your verification email?</h2>
+                <p>
+                  Enter the email address you used to register.
+                  If your student account is still unverified,
+                  we'll send you another verification link.
+                </p>
+              </div>
+
+              <form onSubmit={handleResendVerification}>
+                <label>
+                  Registered Email Address
+                  <input
+                    type="email"
+                    required
+                    value={resendEmail}
+                    onChange={(event) =>
+                      setResendEmail(event.target.value)
+                    }
+                    placeholder="Enter your registered email"
+                  />
+                </label>
+
+                <button
+                  className="button button-outline button-large full-width"
+                  type="submit"
+                  disabled={resendLoading}
+                >
+                  {resendLoading
+                    ? "Sending Verification Email..."
+                    : "Resend Verification Email"}
+                </button>
+              </form>
+            </div>
           </section>
         )}
 
@@ -1354,7 +1432,7 @@ function handleLogout() {
                 </p>
               </div>
 
-              <span className="status-pill">â— Administrator Access</span>
+              <span className="status-pill">● Administrator Access</span>
             </div>
 
             <div className="dashboard-grid">
@@ -1499,7 +1577,7 @@ function handleLogout() {
                 </p>
               </div>
 
-              <span className="status-pill">â— Teacher Account</span>
+              <span className="status-pill">● Teacher Account</span>
             </div>
 
             <ProfilePictureSettings user={user} onUpdated={setUser} />
@@ -1618,9 +1696,11 @@ function handleLogout() {
                 </button>
               </article>
             </div>
+
             <TeacherQuestionWorkspace
-  examinationAssignments={teacherExaminationAssignments}
-/>
+              examinationAssignments={teacherExaminationAssignments}
+            />
+
             <div className="teacher-management-footer">
               <button
                 className="button button-outline"
@@ -1687,7 +1767,7 @@ function handleLogout() {
                 </p>
               </div>
 
-              <span className="status-pill">â— Account Active</span>
+              <span className="status-pill">● Account Active</span>
             </div>
 
             <ProfilePictureSettings user={user} onUpdated={setUser} />
@@ -2252,4 +2332,3 @@ function handleLogout() {
 }
 
 export default App;
-

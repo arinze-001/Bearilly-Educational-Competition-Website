@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -10,8 +11,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 # Security
-SECRET_KEY = os.environ["SECRET_KEY"]
-DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "yes")
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    raise ImproperlyConfigured("Set SECRET_KEY in the environment or .env file.")
+
+DEBUG = os.getenv("DEBUG", "False").strip().lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(
@@ -36,23 +40,13 @@ INSTALLED_APPS = [
     'corsheaders',
     'drf_spectacular',
 
-    # Bearilly applications
-    'apps.accounts.apps.AccountsConfig',
-    'apps.students.apps.StudentsConfig',
-    'apps.teachers.apps.TeachersConfig',
-    'apps.competition.apps.CompetitionConfig',
-    'apps.examinations.apps.ExaminationsConfig',
-    'apps.results.apps.ResultsConfig',
-    'apps.prizes.apps.PrizesConfig',
-    'apps.submissions.apps.SubmissionsConfig',
-    'apps.products.apps.ProductsConfig',
-    'apps.administration.apps.AdministrationConfig',
-    'apps.finale.apps.FinaleConfig',
-    'apps.common.apps.CommonConfig',
+    # Local, self-contained application core
+    'apps.core.apps.CoreConfig',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -82,7 +76,7 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 # Custom user model
-AUTH_USER_MODEL = 'accounts.User'
+AUTH_USER_MODEL = 'core.User'
 
 # Database
 DATABASES = {
@@ -95,11 +89,21 @@ DATABASES = {
 # Django REST Framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'apps.core.api.authentication.PasswordBoundJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.ScopedRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '10/minute',
+        'token_refresh': '20/minute',
+        'register': '5/hour',
+        'password_reset': '5/hour',
+        'password_reset_confirm': '10/hour',
+    },
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
@@ -112,8 +116,21 @@ SPECTACULAR_SETTINGS = {
     'VERSION': '1.0.0',
 }
 
-# CORS - Development only
-CORS_ALLOW_ALL_ORIGINS = True
+# Frontend origins
+CORS_ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:3000,http://localhost:5173,"
+        "http://127.0.0.1:3000,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
+FRONTEND_URL = os.getenv(
+    'FRONTEND_URL', 'http://localhost:5173'
+).strip().rstrip("/")
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite').strip()
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -138,7 +155,16 @@ USE_I18N = True
 USE_TZ = True
 
 # Static files
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Brevo SMTP email configuration
 EMAIL_BACKEND = os.getenv(

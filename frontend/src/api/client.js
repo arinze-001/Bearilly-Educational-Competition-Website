@@ -1,7 +1,10 @@
 ﻿
-const API_BASE_URL =
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.REACT_APP_API_URL ||
   import.meta.env.VITE_API_BASE_URL ||
-  "http://127.0.0.1:8000/api/v1";
+  "/api/v1"
+).replace(/\/+$/, "");
 
 const ACCESS_TOKEN_KEY = "bearilly_access_token";
 const REFRESH_TOKEN_KEY = "bearilly_refresh_token";
@@ -410,12 +413,23 @@ export async function getNotifications() {
   return apiRequest("/notifications/");
 }
 
+export async function markNotificationRead(notificationId) {
+  return apiRequest(`/notifications/${notificationId}/`, {
+    method: "PATCH",
+    body: { is_read: true },
+  });
+}
+
 /* =========================================
    EXAMINATION API
 ========================================= */
 
 export async function getExaminations() {
   return apiRequest("/examinations/");
+}
+
+export async function getExaminationAttempts() {
+  return apiRequest("/examinations/attempts/");
 }
 
 export async function startExamination(examinationId) {
@@ -441,9 +455,10 @@ export async function saveExaminationAnswer(
   });
 }
 
-export async function submitExamination(attemptId) {
-  return apiRequest(`/examinations/attempts/${attemptId}/submit/`, {
+export async function submitExamination(examinationId, answers) {
+  return apiRequest(`/examinations/${examinationId}/submit/`, {
     method: "POST",
+    body: { answers },
   });
 }
 

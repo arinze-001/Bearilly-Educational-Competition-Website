@@ -85,10 +85,16 @@ class User(AbstractUser):
     parent_phone = models.CharField(max_length=30, blank=True)
     parent_email = models.EmailField(blank=True)
     parent_consent = models.BooleanField(default=False)
+    profile_picture = models.ImageField(
+        upload_to="profile_pictures/%Y/%m/",
+        blank=True,
+        null=True,
+    )
     current_stage = models.PositiveSmallIntegerField(
         choices=CompetitionStage.choices,
         default=CompetitionStage.STAGE_1,
     )
+    qualified_for_finale = models.BooleanField(default=False)
     email = models.EmailField(unique=True)
 
     objects = CoreUserManager()
@@ -319,6 +325,41 @@ class ProductSupport(models.Model):
         ]
 
 
+class ProductOrderRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        CONTACTED = "contacted", "Contacted"
+        DECLINED = "declined", "Declined"
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="order_requests",
+    )
+    student = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="product_order_requests",
+        limit_choices_to={"role": User.Role.STUDENT},
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("product", "student"),
+                name="one_product_order_request_per_student",
+            ),
+        ]
+        ordering = ["-created_at", "-pk"]
+
+
 class Notification(models.Model):
     class Type(models.TextChoices):
         STAGE_PASSED = "stage_passed", "Stage passed"
@@ -326,6 +367,7 @@ class Notification(models.Model):
         AI_VIDEO_RESULT = "ai_video_result", "AI video result"
         ADMIN_VIDEO_RESULT = "admin_video_result", "Admin video result"
         PRODUCT_APPROVED = "product_approved", "Product approved"
+        FINALE_QUALIFIED = "finale_qualified", "Grand finale qualification"
 
     recipient = models.ForeignKey(
         User,

@@ -152,6 +152,14 @@ export function getAccountProfile() {
   return request("/accounts/profile/");
 }
 
+export function updateAccountProfile(data) {
+  return request("/accounts/profile/", { method: "PATCH", body: data });
+}
+
+export function getProfilePictureBlob() {
+  return requestBlob("/accounts/profile/picture/");
+}
+
 export async function registerStudent(data) {
   return request("/accounts/register/", {
     method: "POST",
@@ -251,6 +259,17 @@ export function supportProduct(productId) {
   });
 }
 
+export function getMyProductOrderRequests() {
+  return request("/products/orders/");
+}
+
+export function createProductOrderRequest(productId) {
+  return request("/products/orders/", {
+    method: "POST",
+    body: { product: productId },
+  });
+}
+
 export function getAdminUsers() {
   return request("/admin/users/");
 }
@@ -295,6 +314,36 @@ export function getAdminProducts() {
 
 export function updateAdminProduct(productId, data) {
   return request(`/admin/products/${productId}/`, {
+    method: "PATCH",
+    body: data,
+  });
+}
+
+export function getAdminPrizes() {
+  return request("/admin/prizes/");
+}
+
+export function createAdminPrize(data) {
+  return request("/admin/prizes/", { method: "POST", body: data });
+}
+
+export function updateAdminPrize(prizeId, data) {
+  return request(`/admin/prizes/${prizeId}/`, {
+    method: "PATCH",
+    body: data,
+  });
+}
+
+export function deleteAdminPrize(prizeId) {
+  return request(`/admin/prizes/${prizeId}/`, { method: "DELETE" });
+}
+
+export function getAdminProductOrderRequests() {
+  return request("/admin/product-orders/");
+}
+
+export function updateAdminProductOrderRequest(orderId, data) {
+  return request(`/admin/product-orders/${orderId}/`, {
     method: "PATCH",
     body: data,
   });

@@ -24,6 +24,7 @@ from apps.core.models import (
     ExamAttempt,
     Notification,
     Product,
+    ProductOrderRequest,
     ProductSupport,
     Prize,
     Question,
@@ -35,6 +36,12 @@ from apps.core.models import (
 
 MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".webm", ".m4v"}
+MAX_PROFILE_PICTURE_BYTES = 5 * 1024 * 1024
+ALLOWED_PROFILE_PICTURE_FORMATS = {
+    "JPEG": {".jpg", ".jpeg"},
+    "PNG": {".png"},
+    "WEBP": {".webp"},
+}
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -42,7 +49,13 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     password_confirm = serializers.CharField(write_only=True)
     parent_consent = serializers.BooleanField(required=True)
     date_of_birth = serializers.DateField(required=True)
+    first_name = serializers.CharField(required=True, allow_blank=False)
+    last_name = serializers.CharField(required=True, allow_blank=False)
     school_name = serializers.CharField(required=True, allow_blank=False)
+    favorite_subject = serializers.CharField(
+        required=True,
+        allow_blank=False,
+    )
     student_class = serializers.ChoiceField(
         choices=StudentClass.choices,
         required=True,
@@ -125,6 +138,12 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    profile_picture = serializers.ImageField(
+        required=False,
+        write_only=True,
+    )
+    profile_picture_url = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         exclude = ("password", "groups", "user_permissions")
@@ -134,13 +153,58 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "role",
             "competition_id",
             "current_stage",
+            "qualified_for_finale",
             "parent_consent",
             "is_staff",
             "is_superuser",
             "is_active",
             "last_login",
             "date_joined",
+            "profile_picture_url",
         )
+
+    def get_profile_picture_url(self, instance):
+        if not instance.profile_picture:
+            return None
+
+        picture_url = reverse("profile-picture")
+        request = self.context.get("request")
+        return request.build_absolute_uri(picture_url) if request else picture_url
+
+    def validate_profile_picture(self, image):
+        if image.size > MAX_PROFILE_PICTURE_BYTES:
+            raise serializers.ValidationError(
+                "Profile pictures must not exceed 5 MB."
+            )
+
+        image_format = getattr(getattr(image, "image", None), "format", None)
+        if not isinstance(image_format, str):
+            raise serializers.ValidationError(
+                "Upload a valid JPEG, PNG, or WEBP image."
+            )
+
+        allowed_extensions = ALLOWED_PROFILE_PICTURE_FORMATS.get(image_format)
+        if (
+            not allowed_extensions
+            or Path(image.name or "").suffix.lower() not in allowed_extensions
+        ):
+            raise serializers.ValidationError(
+                "Upload a valid JPEG, PNG, or WEBP image."
+            )
+        return image
+
+    def update(self, instance, validated_data):
+        previous_picture = instance.profile_picture
+        updated_instance = super().update(instance, validated_data)
+
+        if (
+            previous_picture
+            and "profile_picture" in validated_data
+            and previous_picture.name != updated_instance.profile_picture.name
+        ):
+            previous_picture.delete(save=False)
+
+        return updated_instance
 
 
 class LoginTokenSerializer(TokenObtainPairSerializer):
@@ -327,6 +391,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
 class PublicProductSerializer(serializers.ModelSerializer):
     supported_by_me = serializers.SerializerMethodField()
+    is_owner = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -338,6 +403,7 @@ class PublicProductSerializer(serializers.ModelSerializer):
             "price_display",
             "support_count",
             "supported_by_me",
+            "is_owner",
         )
         read_only_fields = fields
 
@@ -352,18 +418,98 @@ class PublicProductSerializer(serializers.ModelSerializer):
             ).exists()
         )
 
+    def get_is_owner(self, instance):
+        request = self.context.get("request")
+        return bool(
+            request
+            and request.user.is_authenticated
+            and instance.student_id == request.user.pk
+        )
+
+
+class ProductOrderRequestSerializer(serializers.ModelSerializer):
+    product_title = serializers.CharField(
+        source="product.title",
+        read_only=True,
+    )
+
+    class Meta:
+        model = ProductOrderRequest
+        fields = (
+            "id",
+            "product",
+            "product_title",
+            "status",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "product_title",
+            "status",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_product(self, product):
+        request = self.context["request"]
+        if product.approval_status != Product.ApprovalStatus.APPROVED:
+            raise serializers.ValidationError(
+                "Only approved products can receive order requests."
+            )
+        if product.student_id == request.user.pk:
+            raise serializers.ValidationError(
+                "You cannot request to purchase your own product."
+            )
+        if ProductOrderRequest.objects.filter(
+            product=product,
+            student=request.user,
+        ).exists():
+            raise serializers.ValidationError(
+                "You have already requested this product."
+            )
+        return product
+
 
 class AdminUserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        exclude = ("password", "groups", "user_permissions")
+        exclude = (
+            "password",
+            "groups",
+            "user_permissions",
+            "profile_picture",
+        )
         read_only_fields = (
             "id",
             "competition_id",
             "password",
             "last_login",
             "is_superuser",
+            "qualified_for_finale",
         )
+
+    def validate(self, attrs):
+        if "profile_picture" in self.initial_data:
+            raise serializers.ValidationError(
+                {
+                    "profile_picture": (
+                        "Users can update only their own profile picture."
+                    )
+                }
+            )
+        return attrs
+
+    def validate_current_stage(self, value):
+        if (
+            value == 4
+            and not getattr(self.instance, "qualified_for_finale", False)
+        ):
+            raise serializers.ValidationError(
+                "Students qualify for Stage 4 automatically after meeting "
+                "the finale requirements."
+            )
+        return value
 
 
 class AdminExamSerializer(serializers.ModelSerializer):
@@ -406,6 +552,33 @@ class AdminProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = "__all__"
+
+
+class AdminProductOrderRequestSerializer(serializers.ModelSerializer):
+    product_title = serializers.CharField(
+        source="product.title",
+        read_only=True,
+    )
+
+    class Meta:
+        model = ProductOrderRequest
+        fields = (
+            "id",
+            "student",
+            "product",
+            "product_title",
+            "status",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "student",
+            "product",
+            "product_title",
+            "created_at",
+            "updated_at",
+        )
 
 
 class NotificationSerializer(serializers.ModelSerializer):

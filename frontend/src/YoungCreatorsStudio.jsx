@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  createProductOrderRequest,
   createStudentProduct,
   getMyProducts,
+  getMyProductOrderRequests,
   getProductCatalogue,
   supportProduct,
 } from "./api.js";
@@ -19,7 +21,17 @@ function getList(data) {
   return Array.isArray(data) ? data : data?.results || [];
 }
 
-function ProductCard({ product, onSupport, supporting, signedIn }) {
+function ProductCard({
+  product,
+  onSupport,
+  supporting,
+  signedIn,
+  canSupport,
+  canRequest,
+  onRequest,
+  requesting,
+  requestStatus,
+}) {
   return (
     <article className="portal-card public-product-card">
       <div className="product-card-art" aria-hidden="true">
@@ -29,6 +41,9 @@ function ProductCard({ product, onSupport, supporting, signedIn }) {
         <span className="portal-status">{product.template_type}</span>
         <h3>{product.title}</h3>
         <p>{product.description || "A young creator's new idea."}</p>
+        {product.is_owner && (
+          <span className="portal-muted">Your creation</span>
+        )}
         {product.price_display && (
           <strong className="product-price">{product.price_display}</strong>
         )}
@@ -37,21 +52,39 @@ function ProductCard({ product, onSupport, supporting, signedIn }) {
             ♥ {product.support_count} support
             {product.support_count === 1 ? "" : "s"}
           </span>
+          {canSupport && (
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => onSupport(product)}
+              disabled={product.supported_by_me || supporting === product.id}
+            >
+              {!signedIn
+                ? "Sign in to support"
+                : product.supported_by_me
+                  ? "Supported"
+                  : supporting === product.id
+                    ? "Saving…"
+                    : "Support"}
+            </button>
+          )}
+        </div>
+        {canRequest && (
           <button
             type="button"
-            className="button button-outline"
-            onClick={() => onSupport(product)}
-            disabled={product.supported_by_me || supporting === product.id}
+            className="button button-primary full-width"
+            onClick={() => onRequest(product)}
+            disabled={Boolean(requestStatus) || requesting === product.id}
           >
-            {!signedIn
-              ? "Sign in to support"
-              : product.supported_by_me
-                ? "Supported"
-                : supporting === product.id
-                  ? "Saving…"
-                  : "Support"}
+            {requestStatus
+              ? `Request ${requestStatus}`
+              : requesting === product.id
+                ? "Sending request…"
+                : signedIn
+                  ? "Request purchase"
+                  : "Sign in to request"}
           </button>
-        </div>
+        )}
       </div>
     </article>
   );
@@ -69,6 +102,7 @@ export default function YoungCreatorsStudio({
     stageThreeOpen ? "studio" : "gallery"
   );
   const [myProducts, setMyProducts] = useState([]);
+  const [orderRequests, setOrderRequests] = useState([]);
   const [catalogue, setCatalogue] = useState([]);
   const [form, setForm] = useState({
     title: "",
@@ -79,6 +113,7 @@ export default function YoungCreatorsStudio({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [supporting, setSupporting] = useState(null);
+  const [requesting, setRequesting] = useState(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -86,11 +121,13 @@ export default function YoungCreatorsStudio({
     setLoading(true);
     setError("");
     try {
-      const [ownData, catalogueData] = await Promise.all([
+      const [ownData, orderData, catalogueData] = await Promise.all([
         isStudent ? getMyProducts() : Promise.resolve([]),
+        isStudent ? getMyProductOrderRequests() : Promise.resolve([]),
         getProductCatalogue(),
       ]);
       setMyProducts(getList(ownData));
+      setOrderRequests(getList(orderData));
       setCatalogue(getList(catalogueData));
     } catch (loadError) {
       setError(loadError.message || "Unable to load the Creators Studio.");
@@ -103,11 +140,13 @@ export default function YoungCreatorsStudio({
     let active = true;
     Promise.all([
       isStudent ? getMyProducts() : Promise.resolve([]),
+      isStudent ? getMyProductOrderRequests() : Promise.resolve([]),
       getProductCatalogue(),
     ])
-      .then(([ownData, catalogueData]) => {
+      .then(([ownData, orderData, catalogueData]) => {
         if (!active) return;
         setMyProducts(getList(ownData));
+        setOrderRequests(getList(orderData));
         setCatalogue(getList(catalogueData));
       })
       .catch((loadError) => {
@@ -178,6 +217,29 @@ export default function YoungCreatorsStudio({
     }
   }
 
+  async function handleRequestPurchase(product) {
+    if (!isStudent) {
+      onNavigate?.("login");
+      return;
+    }
+    if (orderRequests.some((request) => request.product === product.id)) return;
+
+    setError("");
+    setMessage("");
+    setRequesting(product.id);
+    try {
+      const created = await createProductOrderRequest(product.id);
+      setOrderRequests((current) => [created, ...current]);
+      setMessage(
+        `Your request for “${product.title}” was sent. The team will follow up; no payment was taken.`
+      );
+    } catch (requestError) {
+      setError(requestError.message || "Unable to send the purchase request.");
+    } finally {
+      setRequesting(null);
+    }
+  }
+
   return (
     <section className="portal-page">
       <div className="portal-page-heading">
@@ -221,6 +283,24 @@ export default function YoungCreatorsStudio({
           Community catalogue
         </button>
       </div>
+
+      {isStudent && orderRequests.length > 0 && (
+        <section className="portal-card purchase-requests">
+          <h2>My purchase requests</h2>
+          <ul className="portal-plain-list">
+            {orderRequests.map((request) => (
+              <li key={request.id}>
+                <strong>{request.product_title}</strong>
+                <span className="portal-status">{request.status}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="portal-muted">
+            These are requests for follow-up, not completed sales. No online
+            payment is taken.
+          </p>
+        </section>
+      )}
 
       {loading ? (
         <div className="portal-card portal-loading">Loading products…</div>
@@ -334,6 +414,19 @@ export default function YoungCreatorsStudio({
                   onSupport={handleSupport}
                   supporting={supporting}
                   signedIn={Boolean(user)}
+                  canSupport={
+                    (!user || isStudent) && !product.is_owner
+                  }
+                  canRequest={
+                    (!user || isStudent) && !product.is_owner
+                  }
+                  onRequest={handleRequestPurchase}
+                  requesting={requesting}
+                  requestStatus={
+                    orderRequests.find(
+                      (request) => request.product === product.id
+                    )?.status
+                  }
                 />
               ))}
             </div>

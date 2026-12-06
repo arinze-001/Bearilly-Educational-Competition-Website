@@ -19,8 +19,9 @@ const STAGES = [
   },
   {
     number: 4,
-    title: "Stage 4 · Details to come",
-    description: "Information about this stage will be shared by the team.",
+    title: "Stage 4 · Grand finale (details pending)",
+    description:
+      "Qualification requires a Stage 2 video approval and an approved Stage 3 product. Event details are still being confirmed.",
   },
 ];
 
@@ -38,7 +39,7 @@ const FAQS = [
   {
     question: "How do I move to the next stage?",
     answer:
-      "Stage progress is recorded in your dashboard. Passing the Stage 1 exam advances you to Stage 2. Stage 3 is unlocked after an administrator qualifies your video pitch.",
+      "Stage progress is recorded in your dashboard. Passing the Stage 1 exam advances you to Stage 2. An administrator qualifies Stage 3 from your video pitch. Grand-finale qualification is automatic after your video is qualified and at least one Stage 3 product is approved.",
   },
   {
     question: "Where can I see prizes and results?",
@@ -197,6 +198,10 @@ export default function PublicHome({ onNavigate }) {
         <div>
           <span className="eyebrow">WE’RE HERE TO HELP</span>
           <h2>Questions? Get in touch.</h2>
+          <p>
+            For help with registration, sign-in, or competition stages, email
+            our support team:
+          </p>
           <a href="mailto:debrightyz@gmail.com">debrightyz@gmail.com</a>
         </div>
         <div className="portal-socials" aria-label="Social media placeholders">

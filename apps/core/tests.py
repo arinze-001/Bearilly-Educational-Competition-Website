@@ -1,3 +1,4 @@
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from decimal import Decimal
@@ -10,6 +11,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
+from PIL import Image
 from rest_framework.test import APIClient
 
 from apps.core.models import (
@@ -18,6 +20,7 @@ from apps.core.models import (
     ExamAttempt,
     Notification,
     Product,
+    ProductOrderRequest,
     ProductSupport,
     Prize,
     Question,
@@ -25,6 +28,25 @@ from apps.core.models import (
     User,
     VideoSubmission,
 )
+
+
+def make_profile_picture(name="profile.png", image_format="PNG"):
+    buffer = BytesIO()
+    Image.new("RGB", (2, 2), color=(18, 54, 86)).save(
+        buffer,
+        format=image_format,
+    )
+    content_types = {
+        "JPEG": "image/jpeg",
+        "PNG": "image/png",
+        "WEBP": "image/webp",
+        "GIF": "image/gif",
+    }
+    return SimpleUploadedFile(
+        name,
+        buffer.getvalue(),
+        content_type=content_types[image_format],
+    )
 
 
 class CoreModelTests(TestCase):
@@ -170,16 +192,128 @@ class CoreApiTests(TestCase):
         self.assertEqual(profile_response.status_code, 200)
         self.assertEqual(profile_response.data["role"], User.Role.STUDENT)
 
+    def test_student_cannot_set_grand_finale_qualification_in_profile(self):
+        response = self.client.patch(
+            "/api/v1/accounts/profile/",
+            {"qualified_for_finale": True},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data["qualified_for_finale"])
+        self.student.refresh_from_db()
+        self.assertFalse(self.student.qualified_for_finale)
+
+    def test_student_and_admin_can_manage_only_their_own_picture(self):
+        other_student = User.objects.create_user(
+            username="other-picture-student",
+            email="other-picture-student@example.test",
+            password="test-password-123",
+        )
+        admin = User.objects.create_superuser(
+            username="picture-admin",
+            email="picture-admin@example.test",
+            password="test-password-123",
+        )
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                student_upload = self.client.patch(
+                    "/api/v1/accounts/profile/",
+                    {"profile_picture": make_profile_picture()},
+                    format="multipart",
+                )
+                self.assertEqual(student_upload.status_code, 200)
+                self.assertNotIn("profile_picture", student_upload.data)
+                self.assertTrue(
+                    student_upload.data["profile_picture_url"].endswith(
+                        "/api/v1/accounts/profile/picture/"
+                    )
+                )
+
+                student_picture = self.client.get(
+                    "/api/v1/accounts/profile/picture/"
+                )
+                self.assertEqual(student_picture.status_code, 200)
+                self.assertEqual(
+                    b"".join(student_picture.streaming_content),
+                    make_profile_picture().read(),
+                )
+
+                other_client = APIClient()
+                other_client.force_authenticate(user=other_student)
+                self.assertEqual(
+                    other_client.get(
+                        "/api/v1/accounts/profile/picture/"
+                    ).status_code,
+                    404,
+                )
+
+                admin_client = APIClient()
+                admin_client.force_authenticate(user=admin)
+                admin_upload = admin_client.patch(
+                    "/api/v1/accounts/profile/",
+                    {"profile_picture": make_profile_picture("admin.png")},
+                    format="multipart",
+                )
+                self.assertEqual(admin_upload.status_code, 200)
+                self.assertEqual(
+                    admin_client.get(
+                        "/api/v1/accounts/profile/picture/"
+                    ).status_code,
+                    200,
+                )
+
+                self.student.refresh_from_db()
+                original_picture = self.student.profile_picture.name
+                admin_update = admin_client.patch(
+                    f"/api/v1/admin/users/{self.student.pk}/",
+                    {"profile_picture": make_profile_picture("admin.png")},
+                    format="multipart",
+                )
+                self.assertEqual(admin_update.status_code, 400)
+                self.student.refresh_from_db()
+                self.assertEqual(
+                    self.student.profile_picture.name,
+                    original_picture,
+                )
+
+    def test_profile_picture_validation_checks_real_format_and_size(self):
+        invalid_format = self.client.patch(
+            "/api/v1/accounts/profile/",
+            {"profile_picture": make_profile_picture("profile.gif", "GIF")},
+            format="multipart",
+        )
+        self.assertEqual(invalid_format.status_code, 400)
+
+        valid_png = make_profile_picture()
+        content = valid_png.read()
+        content += b"\0" * (5 * 1024 * 1024 + 1 - len(content))
+        too_large = SimpleUploadedFile(
+            "large.png",
+            content,
+            content_type="image/png",
+        )
+        oversized = self.client.patch(
+            "/api/v1/accounts/profile/",
+            {"profile_picture": too_large},
+            format="multipart",
+        )
+        self.assertEqual(oversized.status_code, 400)
+
     def test_registration_requires_parent_consent(self):
         registration = {
             "username": "new-student",
             "email": "new-student@example.test",
+            "first_name": "New",
+            "last_name": "Student",
             "password": "J9#r3mV7!aP2x",
             "password_confirm": "J9#r3mV7!aP2x",
             "date_of_birth": "2014-05-01",
             "school_name": "Community Primary School",
             "student_class": StudentClass.PRIMARY_3,
             "academic_category": AcademicCategory.PRIMARY,
+            "favorite_subject": "Science",
             "parent_name": "A Parent",
             "parent_phone": "+2348012345678",
             "parent_consent": False,
@@ -220,9 +354,12 @@ class CoreApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         for field in (
             "date_of_birth",
+            "first_name",
+            "last_name",
             "school_name",
             "student_class",
             "academic_category",
+            "favorite_subject",
             "parent_name",
             "parent_phone",
         ):
@@ -232,12 +369,15 @@ class CoreApiTests(TestCase):
         registration = {
             "username": "mismatched-student",
             "email": "mismatched-student@example.test",
+            "first_name": "Mismatch",
+            "last_name": "Student",
             "password": "J9#r3mV7!aP2x",
             "password_confirm": "J9#r3mV7!aP2x",
             "date_of_birth": "2014-05-01",
             "school_name": "Community School",
             "student_class": StudentClass.SS_3,
             "academic_category": AcademicCategory.PRIMARY,
+            "favorite_subject": "Science",
             "parent_name": "A Parent",
             "parent_phone": "+2348012345678",
             "parent_consent": True,
@@ -709,6 +849,153 @@ class CoreApiTests(TestCase):
                 notification_type=Notification.Type.PRODUCT_APPROVED,
             ).exists()
         )
+
+    def test_grand_finale_requires_qualified_video_and_approved_product(self):
+        admin = User.objects.create_user(
+            username="finale-admin",
+            email="finale-admin@example.test",
+            password="test-password-123",
+            role=User.Role.ADMIN,
+            is_staff=True,
+        )
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin)
+        video = VideoSubmission.objects.create(
+            student=self.student,
+            video_url_or_file="https://example.test/finale.mp4",
+        )
+        product = Product.objects.create(
+            student=self.student,
+            title="Finale idea",
+            template_type="model",
+        )
+
+        rejected_stage_four = admin_client.patch(
+            f"/api/v1/admin/users/{self.student.pk}/",
+            {"current_stage": 4},
+            format="json",
+        )
+        self.assertEqual(rejected_stage_four.status_code, 400)
+
+        qualified_video = admin_client.patch(
+            f"/api/v1/admin/videos/{video.pk}/",
+            {"qualified_stage_3": True},
+            format="json",
+        )
+        self.assertEqual(qualified_video.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.current_stage, 3)
+        self.assertFalse(self.student.qualified_for_finale)
+
+        approved_product = admin_client.patch(
+            f"/api/v1/admin/products/{product.pk}/",
+            {"approval_status": Product.ApprovalStatus.APPROVED},
+            format="json",
+        )
+        self.assertEqual(approved_product.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.current_stage, 4)
+        self.assertTrue(self.student.qualified_for_finale)
+        self.assertEqual(
+            Notification.objects.filter(
+                recipient=self.student,
+                notification_type=Notification.Type.FINALE_QUALIFIED,
+            ).count(),
+            1,
+        )
+
+    def test_product_order_requests_are_private_and_admin_managed(self):
+        creator = User.objects.create_user(
+            username="product-creator",
+            email="product-creator@example.test",
+            password="test-password-123",
+        )
+        product = Product.objects.create(
+            student=creator,
+            title="Community garden kit",
+            template_type="model",
+            approval_status=Product.ApprovalStatus.APPROVED,
+        )
+        requested = self.client.post(
+            "/api/v1/products/orders/",
+            {"product": product.pk},
+            format="json",
+        )
+        self.assertEqual(requested.status_code, 201)
+        self.assertEqual(requested.data["status"], "pending")
+        self.assertEqual(
+            ProductOrderRequest.objects.get().student_id,
+            self.student.pk,
+        )
+
+        duplicate = self.client.post(
+            "/api/v1/products/orders/",
+            {"product": product.pk},
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(
+            len(self.client.get("/api/v1/products/orders/").data),
+            1,
+        )
+
+        denied_admin_data = self.client.get("/api/v1/admin/product-orders/")
+        self.assertEqual(denied_admin_data.status_code, 403)
+
+        admin = User.objects.create_user(
+            username="orders-admin",
+            email="orders-admin@example.test",
+            password="test-password-123",
+            role=User.Role.ADMIN,
+            is_staff=True,
+        )
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin)
+        admin_list = admin_client.get("/api/v1/admin/product-orders/")
+        self.assertEqual(admin_list.status_code, 200)
+        self.assertEqual(len(admin_list.data), 1)
+        updated = admin_client.patch(
+            f"/api/v1/admin/product-orders/{requested.data['id']}/",
+            {"status": ProductOrderRequest.Status.CONTACTED},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data["status"], "contacted")
+
+    def test_admin_can_manage_prizes_while_students_cannot(self):
+        denied = self.client.get("/api/v1/admin/prizes/")
+        self.assertEqual(denied.status_code, 403)
+
+        admin = User.objects.create_user(
+            username="prize-admin",
+            email="prize-admin@example.test",
+            password="test-password-123",
+            role=User.Role.ADMIN,
+            is_staff=True,
+        )
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin)
+        created = admin_client.post(
+            "/api/v1/admin/prizes/",
+            {
+                "title": "Learning kit",
+                "description": "A useful learning kit.",
+                "unlocked_at_stage": 2,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        updated = admin_client.patch(
+            f"/api/v1/admin/prizes/{created.data['id']}/",
+            {"title": "Updated learning kit"},
+            format="json",
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.data["title"], "Updated learning kit")
+        deleted = admin_client.delete(
+            f"/api/v1/admin/prizes/{created.data['id']}/"
+        )
+        self.assertEqual(deleted.status_code, 204)
 
     def test_product_catalogue_is_public_and_support_is_once_per_student(self):
         approved = Product.objects.create(

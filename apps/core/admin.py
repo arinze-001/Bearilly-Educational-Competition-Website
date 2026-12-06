@@ -6,6 +6,7 @@ from .models import (
     ExamAttempt,
     Notification,
     Product,
+    ProductOrderRequest,
     ProductSupport,
     Prize,
     Question,
@@ -99,6 +100,13 @@ class ProductAdmin(admin.ModelAdmin):
 @admin.register(ProductSupport)
 class ProductSupportAdmin(admin.ModelAdmin):
     list_display = ("product", "student", "created_at")
+    search_fields = ("product__title", "student__username")
+
+
+@admin.register(ProductOrderRequest)
+class ProductOrderRequestAdmin(admin.ModelAdmin):
+    list_display = ("product", "student", "status", "created_at")
+    list_filter = ("status",)
     search_fields = ("product__title", "student__username")
 
 

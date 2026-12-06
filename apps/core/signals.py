@@ -1,7 +1,9 @@
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
-from .models import Notification, Product, VideoSubmission
+from apps.core.services.competition import qualify_for_grand_finale
+
+from .models import Notification, Product, Prize, User, VideoSubmission
 
 
 @receiver(pre_save, sender=VideoSubmission)
@@ -11,7 +13,12 @@ def remember_video_submission_state(instance, **kwargs):
     if instance.pk:
         instance._previous_evaluation_state = type(instance).objects.filter(
             pk=instance.pk
-        ).values("ai_score", "review_status", "admin_score").first()
+        ).values(
+            "ai_score",
+            "review_status",
+            "admin_score",
+            "qualified_stage_3",
+        ).first()
     else:
         instance._previous_evaluation_state = None
 
@@ -51,6 +58,37 @@ def notify_video_submission_updates(instance, **kwargs):
                 f"Admin score: {score}."
             ),
         )
+    if instance.qualified_stage_3 and (
+        previous is None or not previous["qualified_stage_3"]
+    ):
+        advanced = User.objects.filter(
+            pk=instance.student_id,
+            current_stage__lt=3,
+        ).update(current_stage=3)
+        if advanced:
+            Notification.objects.create(
+                recipient=instance.student,
+                notification_type=Notification.Type.STAGE_PASSED,
+                title="Stage 3 unlocked",
+                message=(
+                    "Your video pitch qualified you for Stage 3. "
+                    "Young Creators Studio is now available."
+                ),
+            )
+            unlocked_prizes = Prize.objects.filter(
+                unlocked_at_stage=2
+            ).count()
+            if unlocked_prizes:
+                Notification.objects.create(
+                    recipient=instance.student,
+                    notification_type=Notification.Type.PRIZE_UNLOCKED,
+                    title="Stage 2 prizes unlocked",
+                    message=(
+                        f"You can now claim {unlocked_prizes} "
+                        "Stage 2 prize(s)."
+                    ),
+                )
+        qualify_for_grand_finale(instance.student_id)
 
 
 @receiver(pre_save, sender=Product)
@@ -80,3 +118,4 @@ def notify_product_approval(instance, created, **kwargs):
             title="Your product was approved",
             message=f'"{instance.title}" has been approved.',
         )
+        qualify_for_grand_finale(instance.student_id)

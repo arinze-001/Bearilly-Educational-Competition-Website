@@ -27,6 +27,7 @@ from apps.core.models import (
     ExamAttempt,
     Notification,
     Product,
+    ProductOrderRequest,
     ProductSupport,
     Prize,
     Question,
@@ -41,6 +42,7 @@ from .serializers import (
     AdminPrizeSerializer,
     AdminQuestionSerializer,
     AdminNotificationSerializer,
+    AdminProductOrderRequestSerializer,
     AdminWinnerSerializer,
     AdminUserSerializer,
     AdminVideoSubmissionSerializer,
@@ -51,6 +53,7 @@ from .serializers import (
     NotificationSerializer,
     PrizeSerializer,
     ProductSerializer,
+    ProductOrderRequestSerializer,
     PublicProductSerializer,
     SecureTokenRefreshSerializer,
     UserProfileSerializer,
@@ -199,6 +202,22 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class ProfilePictureView(APIView):
+    def get(self, request):
+        picture = request.user.profile_picture
+        if not picture:
+            raise Http404
+
+        content_type = mimetypes.guess_type(picture.name)[0]
+        response = FileResponse(
+            picture.open("rb"),
+            content_type=content_type or "application/octet-stream",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class ExamListView(generics.ListAPIView):
@@ -462,7 +481,43 @@ class ProductSupportView(APIView):
             raise Conflict("You can support each product only once.") from exc
 
         product.refresh_from_db(fields=("support_count",))
-        return Response(PublicProductSerializer(product).data)
+        return Response(
+            PublicProductSerializer(
+                product,
+                context={"request": request},
+            ).data
+        )
+
+
+class ProductOrderRequestListCreateView(generics.ListCreateAPIView):
+    serializer_class = ProductOrderRequestSerializer
+
+    def get_queryset(self):
+        if self.request.user.role != User.Role.STUDENT:
+            raise PermissionDenied(
+                "Only students can view product order requests."
+            )
+        return ProductOrderRequest.objects.filter(
+            student=self.request.user
+        ).select_related("product")
+
+    def perform_create(self, serializer):
+        if self.request.user.role != User.Role.STUDENT:
+            raise PermissionDenied(
+                "Only students can request products."
+            )
+        try:
+            with transaction.atomic():
+                serializer.save(student=self.request.user)
+        except IntegrityError as exc:
+            if ProductOrderRequest.objects.filter(
+                product=serializer.validated_data["product"],
+                student=self.request.user,
+            ).exists():
+                raise Conflict(
+                    "You have already requested this product."
+                ) from exc
+            raise
 
 
 class AdminModelViewSet(viewsets.ModelViewSet):
@@ -484,6 +539,7 @@ class AdminApiRootView(APIView):
                     "prizes",
                     "videos",
                     "products",
+                    "product-orders",
                     "notifications",
                     "winners",
                 )
@@ -543,42 +599,17 @@ class AdminVideoSubmissionViewSet(AdminModelViewSet):
     queryset = VideoSubmission.objects.select_related("student").all()
     serializer_class = AdminVideoSubmissionSerializer
 
-    def perform_update(self, serializer):
-        was_qualified = self.get_object().qualified_stage_3
-        submission = serializer.save()
-        if not was_qualified and submission.qualified_stage_3:
-            advanced = User.objects.filter(
-                pk=submission.student_id,
-                current_stage__lt=3,
-            ).update(current_stage=3)
-            if advanced:
-                Notification.objects.create(
-                    recipient=submission.student,
-                    notification_type=Notification.Type.STAGE_PASSED,
-                    title="Stage 3 unlocked",
-                    message=(
-                        "Your video pitch qualified you for Stage 3. "
-                        "Young Creators Studio is now available."
-                    ),
-                )
-                unlocked_prizes = Prize.objects.filter(
-                    unlocked_at_stage=2
-                ).count()
-                if unlocked_prizes:
-                    Notification.objects.create(
-                        recipient=submission.student,
-                        notification_type=Notification.Type.PRIZE_UNLOCKED,
-                        title="Stage 2 prizes unlocked",
-                        message=(
-                            f"You can now claim {unlocked_prizes} "
-                            "Stage 2 prize(s)."
-                        ),
-                    )
-
-
 class AdminProductViewSet(AdminModelViewSet):
     queryset = Product.objects.select_related("student").all()
     serializer_class = AdminProductSerializer
+
+
+class AdminProductOrderRequestViewSet(AdminModelViewSet):
+    queryset = ProductOrderRequest.objects.select_related(
+        "student",
+        "product",
+    ).all()
+    serializer_class = AdminProductOrderRequestSerializer
 
 
 class AdminNotificationViewSet(AdminModelViewSet):

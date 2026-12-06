@@ -70,15 +70,21 @@ API is hosted separately. See [DEPLOYMENT.md](DEPLOYMENT.md) for deployment.
 All endpoints are under `http://127.0.0.1:8000/api/v1`.
 
 - `POST /accounts/register/` requires `parent_consent: true`.
-  Registration also requires date of birth, school, class, academic category,
-  parent/guardian name, and parent/guardian phone. The selected class and
-  academic category must match; parent email and favourite subject are
-  optional.
+  Registration also requires the student's first and last name, favourite
+  subject, date of birth, school, class, academic category, parent/guardian
+  name, and parent/guardian phone. The selected class and academic category
+  must match; parent email is optional.
 - `POST /accounts/login/` returns access/refresh JWTs and a user object with
   the role. Password reset uses `POST /accounts/password-reset/` and
   `POST /accounts/password-reset/confirm/`; with the default local email
   backend, the reset link is printed in the backend terminal. The React app
   includes the recovery request and reset-link forms.
+- Authenticated students and admins can update their own profile picture with
+  `PATCH /accounts/profile/` using multipart form data. JPEG, PNG, and WEBP
+  images up to 5 MB are accepted; `GET /accounts/profile/picture/` streams
+  only the authenticated account's picture. Admin user-management endpoints
+  cannot change another account's picture. Teacher accounts are not part of
+  the active backend.
 - `GET /examinations/` and `GET /examinations/{id}/` omit `correct_option`.
   Submit answers once to `POST /examinations/{id}/submit/` as
   `{"answers":[{"question_id":1,"selected_option":"A"}]}`. A score of 60% or
@@ -96,16 +102,24 @@ All endpoints are under `http://127.0.0.1:8000/api/v1`.
 - `GET /products/catalogue/` is public and lists only approved products.
   Authenticated students can support an approved product once with
   `POST /products/catalogue/{id}/support/`; the database enforces one support
-  per student/product pair. Creating a product requires Stage 3. Admin video
-  qualification advances a student to Stage 3.
+  per student/product pair. Creating a product requires Stage 3.
+  `GET/POST /products/orders/` lets students submit one no-payment purchase
+  request per approved product and view its status. These requests are not
+  sales or payment transactions. Admins review them at `/admin/product-orders/`.
+- Grand-finale qualification is automatic after an admin qualifies a student's
+  Stage 2 video for Stage 3 and at least one of that student's Stage 3 products
+  is approved. The student's profile advances to Stage 4 and receives a
+  notification.
 - Admin CRUD endpoints are under `/admin/` (users, exams, questions, attempts,
-  prizes, videos, products, and notifications). They require both Django
-  `is_staff` and the `admin` role. Student access is denied with `403`.
+  prizes, videos, products, product orders, and notifications). They require
+  both Django `is_staff` and the `admin` role. Student access is denied with
+  `403`. The React admin dashboard supports prize create/edit/delete.
   `GET /admin/winners/` lists the highest passing score for each exam; tied
   students are co-winners.
 
 CORS defaults to local frontend origins on ports 3000 and 5173 (including
 their `127.0.0.1` equivalents); override `CORS_ALLOWED_ORIGINS` for deployment.
-The active React portal is connected to the
-student and admin APIs described above. Stage 4 is shown as a neutral final
-stage placeholder until the competition team supplies its details.
+The active React portal is connected to the student and admin APIs described
+above. Stage 4 qualification is active, but the grand-finale event format and
+schedule remain clearly marked as pending confirmation from the competition
+team. See [frontend/UX_HANDOVER.md](frontend/UX_HANDOVER.md) for the UI handover.

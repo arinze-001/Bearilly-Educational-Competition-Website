@@ -4,17 +4,19 @@ import {
   getExaminationAttempts,
   getExaminations,
   getMyProducts,
+  getMyProductOrderRequests,
   getNotifications,
   getPrizes,
   getVideoSubmissions,
   markNotificationRead,
 } from "./api.js";
+import ProfilePictureSettings from "./ProfilePictureSettings.jsx";
 
 const STAGES = [
   { number: 1, title: "Stage 1", detail: "Online exam" },
   { number: 2, title: "Stage 2", detail: "Video pitch" },
   { number: 3, title: "Stage 3", detail: "Young Creators Studio" },
-  { number: 4, title: "Stage 4", detail: "Final stage" },
+  { number: 4, title: "Stage 4", detail: "Grand finale" },
 ];
 
 function getList(data) {
@@ -36,6 +38,7 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
   const [prizes, setPrizes] = useState([]);
   const [videos, setVideos] = useState([]);
   const [products, setProducts] = useState([]);
+  const [productOrderRequests, setProductOrderRequests] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -53,6 +56,7 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
         prizeData,
         videoData,
         productData,
+        orderRequestData,
         notificationData,
       ] = await Promise.all([
         getExaminations(),
@@ -60,6 +64,7 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
         getPrizes(),
         getVideoSubmissions(),
         getMyProducts(),
+        getMyProductOrderRequests(),
         getNotifications(),
       ]);
       setExams(getList(examData));
@@ -69,6 +74,7 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
         getList(videoData).sort((left, right) => right.id - left.id)
       );
       setProducts(getList(productData));
+      setProductOrderRequests(getList(orderRequestData));
       setNotifications(getList(notificationData));
     } catch (loadError) {
       setError(loadError.message || "Unable to load your dashboard.");
@@ -87,6 +93,7 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
           prizeData,
           videoData,
           productData,
+          orderRequestData,
           notificationData,
         ] = await Promise.all([
           getExaminations(),
@@ -94,6 +101,7 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
           getPrizes(),
           getVideoSubmissions(),
           getMyProducts(),
+          getMyProductOrderRequests(),
           getNotifications(),
         ]);
         if (!active) return;
@@ -104,6 +112,7 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
           getList(videoData).sort((left, right) => right.id - left.id)
         );
         setProducts(getList(productData));
+        setProductOrderRequests(getList(orderRequestData));
         setNotifications(getList(notificationData));
       } catch (loadError) {
         if (active) {
@@ -182,6 +191,8 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
         </div>
       </div>
 
+      <ProfilePictureSettings user={user} onUpdated={onUserUpdate} />
+
       {error && <div className="alert alert-error">{error}</div>}
       {actionMessage && (
         <div className="alert alert-success">{actionMessage}</div>
@@ -220,6 +231,29 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
             );
           })}
         </ol>
+      </section>
+
+      <section className="portal-card finale-status-card">
+        <div>
+          <span className="eyebrow">STAGE 4 · GRAND FINALE</span>
+          <h2>
+            {user?.qualified_for_finale
+              ? "You are qualified!"
+              : "Your qualification status"}
+          </h2>
+          <p>
+            {user?.qualified_for_finale
+              ? "Congratulations! The event details will be shared when confirmed."
+              : "Qualification happens automatically after an admin qualifies your Stage 2 video and approves at least one Stage 3 product."}
+          </p>
+        </div>
+        <span
+          className={`portal-status ${
+            user?.qualified_for_finale ? "complete" : ""
+          }`}
+        >
+          {user?.qualified_for_finale ? "Qualified" : "Not qualified yet"}
+        </span>
       </section>
 
       {loading ? (
@@ -326,6 +360,16 @@ export default function StudentDashboard({ user, onNavigate, onUserUpdate }) {
               {stage >= 3
                 ? `${products.length} product${products.length === 1 ? "" : "s"} submitted. Build something that helps your community.`
                 : "Qualify through your Stage 2 review to unlock product templates and the community catalogue."}
+            </p>
+            <p>
+              Your creations have{" "}
+              {products.reduce(
+                (total, product) => total + Number(product.support_count || 0),
+                0
+              )}{" "}
+              community supports and {productOrderRequests.length} purchase
+              request{productOrderRequests.length === 1 ? "" : "s"}. Requests
+              are for follow-up only; no online payment is taken.
             </p>
             <button
               type="button"

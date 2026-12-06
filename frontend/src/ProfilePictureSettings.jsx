@@ -1,61 +1,56 @@
 
 import { useEffect, useState } from "react";
 import {
-  getAccountProfile,
+  getProfilePictureBlob,
   updateAccountProfile,
-} from "./api/client";
+} from "./api.js";
 import "./ProfilePictureSettings.css";
 
 export default function ProfilePictureSettings({ user, onUpdated }) {
-  const [profile, setProfile] = useState(user || {});
   const [selectedFile, setSelectedFile] = useState(null);
   const [selectedPreview, setSelectedPreview] = useState("");
+  const [savedPreview, setSavedPreview] = useState("");
   const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const hasProfilePicture = Boolean(user?.profile_picture_url);
 
   useEffect(() => {
     let active = true;
 
-    async function loadProfile() {
+    async function loadPicture() {
       try {
-        const data = await getAccountProfile();
-
+        const blob = await getProfilePictureBlob();
+        const preview = URL.createObjectURL(blob);
         if (active) {
-          setProfile(data);
-          onUpdated?.(data);
+          setSavedPreview(preview);
+        } else {
+          URL.revokeObjectURL(preview);
         }
       } catch (err) {
         if (active) {
-          setError(err.message || "Unable to load profile information.");
+          setError(err.message || "Unable to load your profile picture.");
         }
-      } finally {
-        if (active) setLoading(false);
       }
     }
 
-    loadProfile();
+    if (hasProfilePicture) void loadPicture();
 
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, hasProfilePicture]);
 
   useEffect(() => {
-    if (!selectedFile) {
-      setSelectedPreview("");
-      return undefined;
-    }
+    if (!savedPreview) return undefined;
+    return () => URL.revokeObjectURL(savedPreview);
+  }, [savedPreview]);
 
-    const objectUrl = URL.createObjectURL(selectedFile);
-    setSelectedPreview(objectUrl);
-
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [selectedFile]);
-
-  const previewUrl =
-    selectedPreview || profile?.profile_picture_url || null;
+  useEffect(() => {
+    if (!selectedPreview) return undefined;
+    return () => URL.revokeObjectURL(selectedPreview);
+  }, [selectedPreview]);
 
   function handleFileChange(event) {
     const file = event.target.files?.[0];
@@ -65,6 +60,7 @@ export default function ProfilePictureSettings({ user, onUpdated }) {
 
     if (!file) {
       setSelectedFile(null);
+      setSelectedPreview("");
       return;
     }
 
@@ -76,17 +72,22 @@ export default function ProfilePictureSettings({ user, onUpdated }) {
 
     if (!allowedTypes.includes(file.type)) {
       setError("Choose a JPEG, PNG or WEBP image.");
+      setSelectedFile(null);
+      setSelectedPreview("");
       event.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       setError("Your profile picture must not exceed 5 MB.");
+      setSelectedFile(null);
+      setSelectedPreview("");
       event.target.value = "";
       return;
     }
 
     setSelectedFile(file);
+    setSelectedPreview(URL.createObjectURL(file));
   }
 
   async function handleUpload() {
@@ -104,11 +105,21 @@ export default function ProfilePictureSettings({ user, onUpdated }) {
       formData.append("profile_picture", selectedFile);
 
       const updatedProfile = await updateAccountProfile(formData);
-
-      setProfile(updatedProfile);
       setSelectedFile(null);
+      setSelectedPreview("");
       onUpdated?.(updatedProfile);
       setSuccess("Your profile picture was updated successfully.");
+      if (updatedProfile.profile_picture_url) {
+        try {
+          const blob = await getProfilePictureBlob();
+          setSavedPreview(URL.createObjectURL(blob));
+        } catch (previewError) {
+          setError(
+            previewError.message ||
+              "Picture saved, but its preview could not be loaded."
+          );
+        }
+      }
     } catch (err) {
       setError(err.message || "Unable to upload your profile picture.");
     } finally {
@@ -117,34 +128,33 @@ export default function ProfilePictureSettings({ user, onUpdated }) {
   }
 
   const accountName =
-    `${profile?.first_name || ""} ${profile?.last_name || ""}`.trim() ||
-    profile?.username ||
+    `${user?.first_name || ""} ${user?.last_name || ""}`.trim() ||
+    user?.username ||
     "Account";
-
-  if (loading) {
-    return (
-      <section className="profile-picture-panel">
-        <p>Loading profile picture...</p>
-      </section>
-    );
-  }
+  const accountLabel =
+    user?.role === "admin"
+      ? "ADMIN ACCOUNT SETTINGS"
+      : "STUDENT ACCOUNT SETTINGS";
 
   return (
     <section className="profile-picture-panel">
       <div className="profile-picture-heading">
         <div>
-          <span className="profile-picture-eyebrow">
-            ACCOUNT SETTINGS
-          </span>
+          <span className="profile-picture-eyebrow">{accountLabel}</span>
           <h2>Profile Picture</h2>
-          <p>Personalise your BEARILLY account.</p>
+          <p>
+            Personalise your BEARILLY account. Only you can view this picture.
+          </p>
         </div>
       </div>
 
       <div className="profile-picture-content">
         <div className="profile-picture-preview">
-          {previewUrl ? (
-            <img src={previewUrl} alt={`${accountName} profile`} />
+          {selectedPreview || savedPreview ? (
+            <img
+              src={selectedPreview || savedPreview}
+              alt={`${accountName} profile`}
+            />
           ) : (
             <span>{accountName.charAt(0).toUpperCase()}</span>
           )}

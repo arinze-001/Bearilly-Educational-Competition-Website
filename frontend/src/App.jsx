@@ -332,6 +332,7 @@ function App() {
                 First name
                 <input
                   autoComplete="given-name"
+                  required
                   value={registerForm.first_name}
                   onChange={(event) =>
                     setRegisterForm({
@@ -345,6 +346,7 @@ function App() {
                 Last name
                 <input
                   autoComplete="family-name"
+                  required
                   value={registerForm.last_name}
                   onChange={(event) =>
                     setRegisterForm({
@@ -433,8 +435,9 @@ function App() {
                 </small>
               </label>
               <label>
-                Favourite subject (optional)
+                Favourite examination subject
                 <input
+                  required
                   value={registerForm.favorite_subject}
                   onChange={(event) =>
                     setRegisterForm({
@@ -775,7 +778,9 @@ function App() {
             onUserUpdate={refreshCurrentUser}
           />
         )}
-        {page === "admin" && hasAdminAccess(user) && <AdminDashboard />}
+        {page === "admin" && hasAdminAccess(user) && (
+          <AdminDashboard user={user} onUserUpdate={refreshCurrentUser} />
+        )}
         {page === "exams" && user?.role === "student" && (
           <Examinations
             onBack={() => navigate("dashboard")}

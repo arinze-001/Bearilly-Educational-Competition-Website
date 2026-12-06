@@ -1,18 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  createAdminPrize,
   createAdminExam,
   createAdminQuestion,
+  deleteAdminPrize,
   getAdminExams,
+  getAdminPrizes,
   getAdminProducts,
+  getAdminProductOrderRequests,
   getAdminQuestions,
   getAdminUsers,
   getAdminVideos,
   getAdminWinners,
   getPrivateVideoBlob,
   updateAdminProduct,
+  updateAdminPrize,
+  updateAdminProductOrderRequest,
   updateAdminUser,
   updateAdminVideo,
 } from "./api.js";
+import ProfilePictureSettings from "./ProfilePictureSettings.jsx";
 
 const CATEGORIES = ["Primary", "Junior Secondary", "Senior Secondary"];
 const TABS = [
@@ -20,6 +27,8 @@ const TABS = [
   ["exams", "Exams"],
   ["videos", "Video reviews"],
   ["products", "Products"],
+  ["orders", "Product requests"],
+  ["prizes", "Prizes"],
   ["winners", "Winners"],
 ];
 
@@ -35,16 +44,25 @@ function PortalTable({ children }) {
   );
 }
 
-export default function AdminDashboard() {
+export default function AdminDashboard({ user, onUserUpdate }) {
   const [activeTab, setActiveTab] = useState("students");
   const [users, setUsers] = useState([]);
   const [exams, setExams] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [videos, setVideos] = useState([]);
   const [products, setProducts] = useState([]);
+  const [productOrderRequests, setProductOrderRequests] = useState([]);
+  const [prizes, setPrizes] = useState([]);
   const [winners, setWinners] = useState([]);
   const [videoDrafts, setVideoDrafts] = useState({});
   const [studentStages, setStudentStages] = useState({});
+  const [orderStatusDrafts, setOrderStatusDrafts] = useState({});
+  const [editingPrizeId, setEditingPrizeId] = useState(null);
+  const [prizeForm, setPrizeForm] = useState({
+    title: "",
+    description: "",
+    unlocked_at_stage: "1",
+  });
   const [examForm, setExamForm] = useState({
     subject: "",
     academic_category: "Primary",
@@ -75,6 +93,8 @@ export default function AdminDashboard() {
         questionData,
         videoData,
         productData,
+        orderData,
+        prizeData,
         winnerData,
       ] = await Promise.all([
         getAdminUsers(),
@@ -82,6 +102,8 @@ export default function AdminDashboard() {
         getAdminQuestions(),
         getAdminVideos(),
         getAdminProducts(),
+        getAdminProductOrderRequests(),
+        getAdminPrizes(),
         getAdminWinners(),
       ]);
       setUsers(getList(userData));
@@ -89,6 +111,8 @@ export default function AdminDashboard() {
       setQuestions(getList(questionData));
       setVideos(getList(videoData));
       setProducts(getList(productData));
+      setProductOrderRequests(getList(orderData));
+      setPrizes(getList(prizeData));
       setWinners(getList(winnerData));
     } catch (loadError) {
       setError(loadError.message || "Unable to load admin data.");
@@ -105,6 +129,8 @@ export default function AdminDashboard() {
       getAdminQuestions(),
       getAdminVideos(),
       getAdminProducts(),
+      getAdminProductOrderRequests(),
+      getAdminPrizes(),
       getAdminWinners(),
     ])
       .then(
@@ -114,6 +140,8 @@ export default function AdminDashboard() {
           questionData,
           videoData,
           productData,
+          orderData,
+          prizeData,
           winnerData,
         ]) => {
           if (!active) return;
@@ -122,6 +150,8 @@ export default function AdminDashboard() {
           setQuestions(getList(questionData));
           setVideos(getList(videoData));
           setProducts(getList(productData));
+          setProductOrderRequests(getList(orderData));
+          setPrizes(getList(prizeData));
           setWinners(getList(winnerData));
         }
       )
@@ -296,8 +326,79 @@ export default function AdminDashboard() {
         current.map((item) => (item.id === updated.id ? updated : item))
       );
       setMessage(`“${updated.title}” approved.`);
+      await loadAdminData();
     } catch (saveError) {
       setError(saveError.message || "Unable to approve this product.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSavePrize(event) {
+    event.preventDefault();
+    clearMessages();
+    setSaving(true);
+    try {
+      const data = {
+        ...prizeForm,
+        unlocked_at_stage: Number(prizeForm.unlocked_at_stage),
+      };
+      const saved = editingPrizeId
+        ? await updateAdminPrize(editingPrizeId, data)
+        : await createAdminPrize(data);
+      setPrizes((current) =>
+        editingPrizeId
+          ? current.map((prize) => (prize.id === saved.id ? saved : prize))
+          : [...current, saved]
+      );
+      setEditingPrizeId(null);
+      setPrizeForm({ title: "", description: "", unlocked_at_stage: "1" });
+      setMessage(editingPrizeId ? "Prize updated." : "Prize created.");
+    } catch (saveError) {
+      setError(saveError.message || "Unable to save the prize.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleEditPrize(prize) {
+    setEditingPrizeId(prize.id);
+    setPrizeForm({
+      title: prize.title,
+      description: prize.description || "",
+      unlocked_at_stage: String(prize.unlocked_at_stage),
+    });
+  }
+
+  async function handleDeletePrize(prize) {
+    if (!window.confirm(`Delete the prize “${prize.title}”?`)) return;
+    clearMessages();
+    setSaving(true);
+    try {
+      await deleteAdminPrize(prize.id);
+      setPrizes((current) => current.filter((item) => item.id !== prize.id));
+      setMessage(`Deleted “${prize.title}”.`);
+    } catch (deleteError) {
+      setError(deleteError.message || "Unable to delete the prize.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleOrderStatusUpdate(order) {
+    clearMessages();
+    setSaving(true);
+    try {
+      const status = orderStatusDrafts[order.id] ?? order.status;
+      const updated = await updateAdminProductOrderRequest(order.id, {
+        status,
+      });
+      setProductOrderRequests((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setMessage("Purchase request status updated.");
+    } catch (updateError) {
+      setError(updateError.message || "Unable to update the request.");
     } finally {
       setSaving(false);
     }
@@ -359,6 +460,8 @@ export default function AdminDashboard() {
         </button>
       </div>
 
+      <ProfilePictureSettings user={user} onUpdated={onUserUpdate} />
+
       {error && <div className="alert alert-error">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 
@@ -393,6 +496,7 @@ export default function AdminDashboard() {
                       <th>Class</th>
                       <th>Category</th>
                       <th>Stage</th>
+                      <th>Grand finale</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -421,7 +525,10 @@ export default function AdminDashboard() {
                                 }))
                               }
                             >
-                              {[1, 2, 3, 4].map((stage) => (
+                              {(student.qualified_for_finale
+                                ? [1, 2, 3, 4]
+                                : [1, 2, 3]
+                              ).map((stage) => (
                                 <option key={stage} value={stage}>
                                   Stage {stage}
                                 </option>
@@ -444,6 +551,17 @@ export default function AdminDashboard() {
                               Save
                             </button>
                           </div>
+                        </td>
+                        <td>
+                          <span
+                            className={`portal-status ${
+                              student.qualified_for_finale ? "complete" : ""
+                            }`}
+                          >
+                            {student.qualified_for_finale
+                              ? "Qualified"
+                              : "Not yet"}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -761,6 +879,203 @@ export default function AdminDashboard() {
                 <p>No student products have been submitted.</p>
               )}
             </section>
+          )}
+
+          {activeTab === "orders" && (
+            <section className="portal-card">
+              <h2>Product purchase requests ({productOrderRequests.length})</h2>
+              <p>
+                These are no-payment requests for follow-up, not completed
+                sales. Update the status after contacting the student.
+              </p>
+              {productOrderRequests.length ? (
+                <PortalTable>
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Student</th>
+                      <th>Requested</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {productOrderRequests.map((order) => {
+                      const student = studentById.get(order.student);
+                      const selectedStatus =
+                        orderStatusDrafts[order.id] ?? order.status;
+                      return (
+                        <tr key={order.id}>
+                          <td>{order.product_title}</td>
+                          <td>
+                            {student
+                              ? `${student.first_name || ""} ${student.last_name || ""}`.trim() ||
+                                student.username
+                              : `Student #${order.student}`}
+                            {student?.email && <small>{student.email}</small>}
+                          </td>
+                          <td>
+                            {new Date(order.created_at).toLocaleDateString()}
+                          </td>
+                          <td>
+                            <select
+                              aria-label={`Status for request ${order.id}`}
+                              value={selectedStatus}
+                              onChange={(event) =>
+                                setOrderStatusDrafts((current) => ({
+                                  ...current,
+                                  [order.id]: event.target.value,
+                                }))
+                              }
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="contacted">Contacted</option>
+                              <option value="declined">Declined</option>
+                            </select>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="button button-outline"
+                              onClick={() =>
+                                void handleOrderStatusUpdate(order)
+                              }
+                              disabled={
+                                saving || selectedStatus === order.status
+                              }
+                            >
+                              Save
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </PortalTable>
+              ) : (
+                <p>No product purchase requests yet.</p>
+              )}
+            </section>
+          )}
+
+          {activeTab === "prizes" && (
+            <div className="portal-admin-columns">
+              <section className="portal-card">
+                <h2>{editingPrizeId ? "Edit prize" : "Create a prize"}</h2>
+                <form className="portal-form" onSubmit={handleSavePrize}>
+                  <label>
+                    Prize title
+                    <input
+                      required
+                      maxLength="200"
+                      value={prizeForm.title}
+                      onChange={(event) =>
+                        setPrizeForm({
+                          ...prizeForm,
+                          title: event.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Description
+                    <textarea
+                      rows="4"
+                      value={prizeForm.description}
+                      onChange={(event) =>
+                        setPrizeForm({
+                          ...prizeForm,
+                          description: event.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Unlock after stage
+                    <select
+                      value={prizeForm.unlocked_at_stage}
+                      onChange={(event) =>
+                        setPrizeForm({
+                          ...prizeForm,
+                          unlocked_at_stage: event.target.value,
+                        })
+                      }
+                    >
+                      {[1, 2, 3, 4].map((stage) => (
+                        <option key={stage} value={stage}>
+                          Stage {stage}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    className="button button-primary"
+                    disabled={saving}
+                  >
+                    {saving
+                      ? "Saving…"
+                      : editingPrizeId
+                        ? "Save changes"
+                        : "Create prize"}
+                  </button>
+                  {editingPrizeId && (
+                    <button
+                      type="button"
+                      className="button button-outline"
+                      onClick={() => {
+                        setEditingPrizeId(null);
+                        setPrizeForm({
+                          title: "",
+                          description: "",
+                          unlocked_at_stage: "1",
+                        });
+                      }}
+                    >
+                      Cancel edit
+                    </button>
+                  )}
+                </form>
+              </section>
+
+              <section className="portal-card">
+                <h2>Prize catalogue ({prizes.length})</h2>
+                {prizes.length ? (
+                  <ul className="portal-plain-list">
+                    {prizes.map((prize) => (
+                      <li key={prize.id}>
+                        <div>
+                          <strong>{prize.title}</strong>
+                          <span>
+                            Unlock after Stage {prize.unlocked_at_stage} ·{" "}
+                            {prize.claimed_by?.length || 0} claimed
+                          </span>
+                        </div>
+                        <div className="portal-inline-edit">
+                          <button
+                            type="button"
+                            className="button button-outline"
+                            onClick={() => handleEditPrize(prize)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-outline"
+                            onClick={() => void handleDeletePrize(prize)}
+                            disabled={saving}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No prizes have been created yet.</p>
+                )}
+              </section>
+            </div>
           )}
 
           {activeTab === "winners" && (

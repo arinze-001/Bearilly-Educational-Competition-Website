@@ -94,6 +94,22 @@
   margin-top: 20px;
 }
 
+.finale-status-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.finale-status-card p {
+  margin-bottom: 0;
+}
+
+.purchase-requests {
+  margin-bottom: 20px;
+}
+
 .dashboard-section {
   display: flex;
   flex-direction: column;
@@ -1005,7 +1021,8 @@
   .stage-tracker-heading,
   .portal-review-heading,
   .portal-contact,
-  .portal-eligibility {
+  .portal-eligibility,
+  .finale-status-card {
     align-items: flex-start;
     flex-direction: column;
   }

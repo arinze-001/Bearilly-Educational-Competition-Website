@@ -6,6 +6,7 @@ from .views import (
     AdminExamViewSet,
     AdminNotificationViewSet,
     AdminProductViewSet,
+    AdminProductOrderRequestViewSet,
     AdminPrizeViewSet,
     AdminQuestionViewSet,
     AdminUserViewSet,
@@ -20,10 +21,12 @@ from .views import (
     NotificationListView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
+    ProfilePictureView,
     PrizeClaimView,
     PrizeListView,
     PrivateVideoFileView,
     ProductListCreateView,
+    ProductOrderRequestListCreateView,
     ProductSupportView,
     PublicProductCatalogueView,
     RegistrationView,
@@ -54,6 +57,11 @@ admin_router.register(
     basename="admin-products",
 )
 admin_router.register(
+    "product-orders",
+    AdminProductOrderRequestViewSet,
+    basename="admin-product-orders",
+)
+admin_router.register(
     "notifications",
     AdminNotificationViewSet,
     basename="admin-notifications",
@@ -79,6 +87,11 @@ urlpatterns = [
         name="password-reset-confirm",
     ),
     path("accounts/profile/", UserProfileView.as_view(), name="profile"),
+    path(
+        "accounts/profile/picture/",
+        ProfilePictureView.as_view(),
+        name="profile-picture",
+    ),
     path("students/profile/", UserProfileView.as_view(), name="student-profile"),
     path(
         "students/profile/create/",
@@ -119,6 +132,11 @@ urlpatterns = [
         "products/catalogue/<int:pk>/support/",
         ProductSupportView.as_view(),
         name="product-support",
+    ),
+    path(
+        "products/orders/",
+        ProductOrderRequestListCreateView.as_view(),
+        name="product-order-requests",
     ),
     path(
         "notifications/",

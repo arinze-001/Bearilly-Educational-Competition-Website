@@ -5,10 +5,16 @@ from apps.results.api.views import (
     ExaminationResultListView,
     ExaminationResultDetailView,
     ResultAuditLogListView,
+    AcademicChampionsLeaderboardView,
 )
 
 
 urlpatterns = [
+    path(
+        "leaderboard/",
+        AcademicChampionsLeaderboardView.as_view(),
+        name="academic-champions-leaderboard",
+    ),
     path(
         "",
         ExaminationResultListView.as_view(),

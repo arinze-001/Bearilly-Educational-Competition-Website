@@ -651,3 +651,74 @@ class ProductAPITests(ProductTestDataMixin, APITestCase):
 
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["id"], product.id)
+
+    def test_young_creators_leaderboard_ranks_and_awards_medals(self):
+        self.create_revenue_rule()
+
+        creators = []
+        for username in ("leader_one", "leader_two", "leader_three"):
+            user, profile = self.create_student(username)
+            user.first_name = username.replace("_", " ").title()
+            user.save()
+            creators.append((user, profile))
+
+        def add_sale(profile, user, confirm=True, cancel=False, refund=False):
+            product = self.create_product(
+                profile,
+                self.category,
+                status=StudentProduct.Status.PUBLISHED,
+                title=f"Product by {user.username}",
+            )
+            sale = create_product_sale(product.id)
+
+            if confirm or refund:
+                sale = confirm_product_sale(sale.id, self.admin)
+
+            if refund:
+                refund_product_sale(sale.id, self.admin)
+            elif cancel:
+                cancel_product_sale(sale.id, self.admin)
+
+            return sale
+
+        # First and second creators tie for gold.
+        for _ in range(2):
+            add_sale(creators[0][1], creators[0][0])
+            add_sale(creators[1][1], creators[1][0])
+
+        # Third creator has one confirmed sale and several excluded sales.
+        add_sale(creators[2][1], creators[2][0])
+        add_sale(creators[2][1], creators[2][0], confirm=False)
+        add_sale(creators[2][1], creators[2][0], confirm=False, cancel=True)
+        add_sale(creators[2][1], creators[2][0], refund=True)
+
+        response = self.client.get(
+            "/api/v1/products/leaderboard/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        results = response.data
+        self.assertEqual(len(results), 3)
+
+        self.assertEqual(results[0]["rank"], 1)
+        self.assertEqual(results[0]["medal"], "Gold")
+        self.assertEqual(results[0]["medal_emoji"], "??")
+        self.assertEqual(results[0]["confirmed_sales"], 2)
+
+        self.assertEqual(results[1]["rank"], 1)
+        self.assertEqual(results[1]["medal"], "Gold")
+        self.assertEqual(results[1]["confirmed_sales"], 2)
+
+        self.assertEqual(results[2]["rank"], 3)
+        self.assertEqual(results[2]["medal"], "Bronze")
+        self.assertEqual(results[2]["medal_emoji"], "??")
+        self.assertEqual(results[2]["confirmed_sales"], 1)
+
+    def test_young_creators_leaderboard_is_public(self):
+        response = self.client.get(
+            "/api/v1/products/leaderboard/"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, [])

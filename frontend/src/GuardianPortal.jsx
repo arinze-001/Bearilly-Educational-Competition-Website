@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import BearillyPurpose from "./BearillyPurpose";
 import {
   getMyLinkedStudents,
   getMyLinkedStudent,
@@ -111,6 +112,8 @@ export default function GuardianPortal({ user, onBack }) {
           Guardian Account
         </span>
       </div>
+
+      <BearillyPurpose />
 
       {error && (
         <div className="guardian-alert guardian-alert-error">

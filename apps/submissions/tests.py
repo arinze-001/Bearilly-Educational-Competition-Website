@@ -475,3 +475,38 @@ class VideoSubmissionAPITests(VideoSubmissionTestBase):
         )
 
         self.assertEqual(response.status_code, 403)
+
+
+    def test_admin_without_staff_status_cannot_access_admin_submission_list(self):
+        non_staff_admin = User.objects.create_user(
+            username="non_staff_submission_admin",
+            email="nonstaffadmin@example.com",
+            password="StrongPass123!",
+            role="ADMIN",
+            is_staff=False,
+        )
+
+        self.client.force_authenticate(user=non_staff_admin)
+
+        response = self.client.get(
+            "/api/v1/submissions/admin/submissions/"
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_without_admin_role_cannot_access_admin_submission_list(self):
+        staff_user = User.objects.create_user(
+            username="submission_staff",
+            email="staff@example.com",
+            password="StrongPass123!",
+            role="STAFF",
+            is_staff=True,
+        )
+
+        self.client.force_authenticate(user=staff_user)
+
+        response = self.client.get(
+            "/api/v1/submissions/admin/submissions/"
+        )
+
+        self.assertEqual(response.status_code, 403)

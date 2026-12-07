@@ -1,5 +1,4 @@
 
-
 from rest_framework import serializers
 
 from apps.submissions.models import (
@@ -7,6 +6,19 @@ from apps.submissions.models import (
     AIVideoAssessment,
     VideoReviewLog,
 )
+from apps.submissions.validators import validate_video_upload
+
+
+def validate_uploaded_video(video_file):
+    """Apply the shared video upload security checks."""
+
+    if not video_file:
+        return
+
+    try:
+        validate_video_upload(video_file)
+    except ValueError as exc:
+        raise serializers.ValidationError(str(exc))
 
 
 class VideoSubmissionSerializer(serializers.ModelSerializer):
@@ -73,12 +85,7 @@ class VideoSubmissionSerializer(serializers.ModelSerializer):
             )
 
         if video_file:
-            maximum_size = 100 * 1024 * 1024
-
-            if video_file.size > maximum_size:
-                raise serializers.ValidationError(
-                    "Video file cannot exceed 100 MB."
-                )
+            validate_uploaded_video(video_file)
 
         duration = attrs.get("duration_seconds")
 
@@ -164,10 +171,8 @@ class VideoSubmissionCreateSerializer(serializers.Serializer):
 
         video_file = attrs.get("video_file")
 
-        if video_file and video_file.size > 100 * 1024 * 1024:
-            raise serializers.ValidationError(
-                "Video file cannot exceed 100 MB."
-            )
+        if video_file:
+            validate_uploaded_video(video_file)
 
         return attrs
 

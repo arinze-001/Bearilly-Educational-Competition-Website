@@ -4,7 +4,6 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.students.models import StudentProfile
-from apps.results.models import ExaminationResult, ResultAuditLog
 
 User = get_user_model()
 
@@ -30,6 +29,15 @@ class ResultsPermissionTests(APITestCase):
             email="result_admin@example.com",
             password="TestPassword123!",
             role="ADMIN",
+            is_staff=True,
+        )
+
+        self.non_staff_admin = User.objects.create_user(
+            username="non_staff_admin",
+            email="non_staff_admin@example.com",
+            password="TestPassword123!",
+            role="ADMIN",
+            is_staff=False,
         )
 
         self.staff_user = User.objects.create_user(
@@ -37,6 +45,7 @@ class ResultsPermissionTests(APITestCase):
             email="result_staff@example.com",
             password="TestPassword123!",
             role="STAFF",
+            is_staff=True,
         )
 
         self.student = StudentProfile.objects.create(
@@ -57,21 +66,31 @@ class ResultsPermissionTests(APITestCase):
 
         self.results_url = "/api/v1/results/"
 
-    def test_student_can_only_access_own_results(self):
+    def test_student_can_access_results_endpoint(self):
         self.client.force_authenticate(user=self.student_user)
 
         response = self.client.get(self.results_url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_admin_can_access_results(self):
+    def test_admin_with_staff_status_can_access_results(self):
         self.client.force_authenticate(user=self.admin_user)
 
         response = self.client.get(self.results_url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    def test_staff_cannot_access_results(self):
+    def test_admin_without_staff_status_cannot_access_results(self):
+        self.client.force_authenticate(user=self.non_staff_admin)
+
+        response = self.client.get(self.results_url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_staff_without_admin_role_cannot_access_results(self):
         self.client.force_authenticate(user=self.staff_user)
 
         response = self.client.get(self.results_url)
@@ -109,6 +128,15 @@ class ResultsAdministratorPermissionTests(APITestCase):
             email="audit_admin@example.com",
             password="TestPassword123!",
             role="ADMIN",
+            is_staff=True,
+        )
+
+        self.non_staff_admin = User.objects.create_user(
+            username="audit_non_staff_admin",
+            email="audit_non_staff_admin@example.com",
+            password="TestPassword123!",
+            role="ADMIN",
+            is_staff=False,
         )
 
         self.staff_user = User.objects.create_user(
@@ -116,32 +144,45 @@ class ResultsAdministratorPermissionTests(APITestCase):
             email="audit_staff@example.com",
             password="TestPassword123!",
             role="STAFF",
+            is_staff=True,
         )
+
+        self.audit_url = "/api/v1/results/1/audit/"
 
     def test_student_cannot_access_result_audit_logs(self):
         self.client.force_authenticate(user=self.student_user)
 
-        response = self.client.get("/api/v1/results/1/audit/")
+        response = self.client.get(self.audit_url)
 
         self.assertEqual(
             response.status_code,
             status.HTTP_403_FORBIDDEN,
         )
 
-    def test_staff_cannot_access_result_audit_logs(self):
+    def test_staff_without_admin_role_cannot_access_audit_logs(self):
         self.client.force_authenticate(user=self.staff_user)
 
-        response = self.client.get("/api/v1/results/1/audit/")
+        response = self.client.get(self.audit_url)
 
         self.assertEqual(
             response.status_code,
             status.HTTP_403_FORBIDDEN,
         )
 
-    def test_admin_can_access_result_audit_endpoint(self):
+    def test_admin_without_staff_status_cannot_access_audit_logs(self):
+        self.client.force_authenticate(user=self.non_staff_admin)
+
+        response = self.client.get(self.audit_url)
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+    def test_admin_with_staff_status_can_access_audit_logs(self):
         self.client.force_authenticate(user=self.admin_user)
 
-        response = self.client.get("/api/v1/results/1/audit/")
+        response = self.client.get(self.audit_url)
 
         self.assertEqual(
             response.status_code,

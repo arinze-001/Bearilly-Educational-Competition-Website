@@ -178,12 +178,8 @@ export async function apiRequest(
     auth &&
     endpoint !== "/accounts/token/refresh/"
   ) {
-    try {
-      token = await refreshAccessToken();
-      response = await sendRequest(token);
-    } catch (error) {
-      throw error;
-    }
+    token = await refreshAccessToken();
+    response = await sendRequest(token);
   }
 
   const data =
@@ -455,16 +451,17 @@ export async function saveExaminationAnswer(
   });
 }
 
-export async function submitExamination(examinationId, answers) {
-  return apiRequest(`/examinations/${examinationId}/submit/`, {
+export async function submitExamination(attemptId) {
+  return apiRequest(`/examinations/attempts/${attemptId}/submit/`, {
     method: "POST",
-    body: { answers },
   });
 }
 
 /* =========================================
    VIDEO SUBMISSION API
 ========================================= */
+
+// Student video submissions
 
 export async function getVideoSubmissions() {
   return apiRequest("/submissions/");
@@ -483,9 +480,74 @@ export async function submitVideoSubmission(submissionId) {
   });
 }
 
+// Student AI assessment results
+
 export async function getVideoAssessment(submissionId) {
   return apiRequest(
     `/submissions/${submissionId}/assessment/`
+  );
+}
+
+// Administrator video submission management
+
+export async function getAdminVideoSubmissions(submissionStatus = "") {
+  const query = submissionStatus
+    ? `?status=${encodeURIComponent(submissionStatus)}`
+    : "";
+
+  return apiRequest(`/submissions/admin/submissions/${query}`);
+}
+
+// Prepare an AI assessment for a submitted video
+
+export async function prepareAIVideoAssessment(submissionId) {
+  return apiRequest(
+    `/submissions/admin/submissions/${submissionId}/prepare-ai/`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+// Record an AI assessment provider's result
+
+export async function recordAIVideoAssessment(
+  submissionId,
+  assessmentData
+) {
+  return apiRequest(
+    `/submissions/admin/submissions/${submissionId}/ai-result/`,
+    {
+      method: "POST",
+      body: assessmentData,
+    }
+  );
+}
+
+// Administrator human review
+
+export async function reviewVideoSubmission(
+  submissionId,
+  decision,
+  feedback = ""
+) {
+  return apiRequest(
+    `/submissions/admin/submissions/${submissionId}/review/`,
+    {
+      method: "POST",
+      body: {
+        decision,
+        feedback,
+      },
+    }
+  );
+}
+
+// Administrator video review history
+
+export async function getVideoReviewLogs(submissionId) {
+  return apiRequest(
+    `/submissions/admin/submissions/${submissionId}/review-logs/`
   );
 }
 
@@ -574,6 +636,27 @@ export async function getPublishedProduct(productId) {
     auth: false,
   });
 }
+
+
+/* =========================================
+   YOUNG CREATORS LEADERBOARDS
+========================================= */
+
+// Young Creators Sales Champions
+export async function getCreatorsLeaderboard() {
+  return apiRequest("/products/leaderboard/", {
+    auth: false,
+  });
+}
+
+// Academic Examination Champions
+export async function getAcademicLeaderboard() {
+  return apiRequest("/results/leaderboard/", {
+    auth: false,
+  });
+}
+
+
 
 /* =========================================
    ADMIN PRODUCT MODERATION
@@ -681,3 +764,228 @@ export async function reviewTeacherQuestionSubmission(
 ========================================= */
 
 export { API_BASE_URL };
+
+/* =========================================
+   RESULTS AND PRIZE CENTRE
+========================================= */
+
+export async function getMyExaminationResults() {
+  return apiRequest("/results/");
+}
+
+export async function getPrizeCategories() {
+  return apiRequest("/prizes/categories/");
+}
+
+export async function getAvailablePrizes() {
+  return apiRequest("/prizes/");
+}
+
+export async function getEligiblePrizes(examinationResultId) {
+  return apiRequest(
+    `/prizes/eligible/?examination_result_id=${encodeURIComponent(
+      examinationResultId
+    )}`
+  );
+}
+
+export async function getMyPrizeRedemptions() {
+  return apiRequest("/prizes/redemptions/");
+}
+
+export async function requestPrize(prizeId, examinationResultId) {
+  return apiRequest("/prizes/redemptions/", {
+    method: "POST",
+    body: {
+      prize_id: prizeId,
+      examination_result_id: examinationResultId,
+    },
+  });
+}
+
+export async function cancelPrizeRedemption(redemptionId) {
+  return apiRequest(
+    `/prizes/redemptions/${redemptionId}/cancel/`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+/* =========================================
+   YOUNG CREATORS STUDIO — FLUTTERWAVE PAYMENTS
+========================================= */
+
+export async function initializeProductCheckout({
+  product_id,
+  quantity = 1,
+  checkout_currency = "NGN",
+  idempotency_key = crypto.randomUUID(),
+}) {
+  return apiRequest("/products/payments/checkout/", {
+    method: "POST",
+    body: {
+      product_id,
+      quantity,
+      checkout_currency,
+      idempotency_key,
+    },
+  });
+}
+
+export async function getPaymentStatus(reference) {
+  return apiRequest(
+    `/products/payments/${encodeURIComponent(reference)}/`
+  );
+}
+
+export async function verifyProductPayment(
+  reference,
+  provider_transaction_id
+) {
+  return apiRequest("/products/payments/verify/", {
+    method: "POST",
+    body: {
+      reference,
+      provider_transaction_id: String(provider_transaction_id),
+    },
+  });
+}
+
+/* =========================================
+   ADMIN EXAMINATION WORKSPACE
+========================================= */
+
+// Examination management
+
+export async function getAdminExaminations(filters = {}) {
+  const query = new URLSearchParams(filters).toString();
+
+  return apiRequest(
+    `/examinations/admin/examinations/${query ? `?${query}` : ""}`
+  );
+}
+
+export async function createAdminExamination(examinationData) {
+  return apiRequest("/examinations/admin/examinations/", {
+    method: "POST",
+    body: examinationData,
+  });
+}
+
+export async function updateAdminExamination(
+  examinationId,
+  examinationData
+) {
+  return apiRequest(
+    `/examinations/admin/examinations/${examinationId}/`,
+    {
+      method: "PATCH",
+      body: examinationData,
+    }
+  );
+}
+
+export async function deleteAdminExamination(examinationId) {
+  return apiRequest(
+    `/examinations/admin/examinations/${examinationId}/`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+// Question bank
+
+export async function getAdminQuestions(filters = {}) {
+  const query = new URLSearchParams(filters).toString();
+
+  return apiRequest(
+    `/examinations/admin/questions/${query ? `?${query}` : ""}`
+  );
+}
+
+export async function createAdminQuestion(questionData) {
+  return apiRequest("/examinations/admin/questions/", {
+    method: "POST",
+    body: questionData,
+  });
+}
+
+export async function updateAdminQuestion(questionId, questionData) {
+  return apiRequest(
+    `/examinations/admin/questions/${questionId}/`,
+    {
+      method: "PATCH",
+      body: questionData,
+    }
+  );
+}
+
+export async function deleteAdminQuestion(questionId) {
+  return apiRequest(
+    `/examinations/admin/questions/${questionId}/`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+// Answer option management
+
+export async function getAdminAnswerOptions(questionId = "") {
+  const query = questionId
+    ? `?question=${encodeURIComponent(questionId)}`
+    : "";
+
+  return apiRequest(`/examinations/admin/options/${query}`);
+}
+
+export async function createAdminAnswerOption(optionData) {
+  return apiRequest("/examinations/admin/options/", {
+    method: "POST",
+    body: optionData,
+  });
+}
+
+export async function updateAdminAnswerOption(optionId, optionData) {
+  return apiRequest(
+    `/examinations/admin/options/${optionId}/`,
+    {
+      method: "PATCH",
+      body: optionData,
+    }
+  );
+}
+
+export async function deleteAdminAnswerOption(optionId) {
+  return apiRequest(
+    `/examinations/admin/options/${optionId}/`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+
+// Student examination monitoring
+
+export async function getAdminExaminationAttempts(filters = {}) {
+  const query = new URLSearchParams(filters).toString();
+
+  return apiRequest(
+    `/examinations/admin/attempts/${query ? `?${query}` : ""}`
+  );
+}
+
+/* =========================================
+   AI VIDEO ASSESSMENT
+========================================= */
+
+export async function runAIVideoAssessment(submissionId) {
+  return apiRequest(
+    `/submissions/admin/submissions/${submissionId}/run-ai/`,
+    {
+      method: "POST",
+    }
+  );
+}

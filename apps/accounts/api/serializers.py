@@ -1,3 +1,4 @@
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 
@@ -61,22 +62,33 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
 
 
 class BearillyTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """
+    BEARILLY JWT login serializer.
+
+    Uses one generic response for invalid credentials and
+    unverified student accounts.
+    """
+
     def validate(self, attrs):
-        data = super().validate(attrs)
+        try:
+            data = super().validate(attrs)
+        except AuthenticationFailed:
+            raise AuthenticationFailed("Invalid credentials")
 
         if (
             self.user.role == User.Role.STUDENT
             and not self.user.is_email_verified
         ):
-            raise AuthenticationFailed(
-                "Please verify your email before logging in. "
-                "Check your inbox for the BEARILLY verification link."
-            )
+            raise AuthenticationFailed("Invalid credentials")
 
         return data
 
 
 class BearillyTokenRefreshSerializer(TokenRefreshSerializer):
+    """
+    Prevents unverified student accounts from refreshing JWT sessions.
+    """
+
     def validate(self, attrs):
         refresh = RefreshToken(attrs["refresh"])
         user_id = refresh.get("user_id")
@@ -143,7 +155,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
         if image is None:
             return image
 
-        allowed_types = ("image/jpeg", "image/png", "image/webp")
+        allowed_types = (
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+        )
 
         if image.content_type not in allowed_types:
             raise serializers.ValidationError(

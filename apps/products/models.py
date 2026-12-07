@@ -1,5 +1,7 @@
 
 from decimal import Decimal
+import uuid
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MinValueValidator, MaxValueValidator
@@ -139,7 +141,13 @@ class ProductSale(models.Model):
         on_delete=models.PROTECT,
         related_name="sales",
     )
-
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="product_purchases",
+    )
     external_reference = models.CharField(
         max_length=150,
         blank=True,
@@ -188,3 +196,115 @@ class ProductSale(models.Model):
 
     def __str__(self):
         return f"Sale {self.pk} - {self.product.title}"
+
+
+class PaymentTransaction(models.Model):
+    class Status(models.TextChoices):
+        INITIALIZED = "INITIALIZED", "Initialized"
+        PENDING = "PENDING", "Pending"
+        SUCCESSFUL = "SUCCESSFUL", "Successful"
+        FAILED = "FAILED", "Failed"
+        CANCELLED = "CANCELLED", "Cancelled"
+        REFUNDED = "REFUNDED", "Refunded"
+
+    reference = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+    )
+
+    idempotency_key = models.UUIDField(
+        default=uuid.uuid4,
+        unique=True,
+        editable=False,
+    )
+
+    provider = models.CharField(max_length=30, default="FLUTTERWAVE")
+
+    sale = models.ForeignKey(
+        ProductSale,
+        on_delete=models.PROTECT,
+        related_name="payment_transactions",
+    )
+
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="product_payment_transactions",
+    )
+
+    original_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    original_currency = models.CharField(max_length=3, default="NGN")
+
+    checkout_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    checkout_currency = models.CharField(max_length=3, default="NGN")
+
+    exchange_rate = models.DecimalField(
+        max_digits=20,
+        decimal_places=10,
+        default=Decimal("1.0000000000"),
+    )
+    exchange_rate_provider = models.CharField(max_length=100, blank=True)
+    exchange_rate_quoted_at = models.DateTimeField(null=True, blank=True)
+
+    checkout_url = models.URLField(max_length=1000, blank=True)
+
+    provider_transaction_id = models.CharField(
+        max_length=100,
+        unique=True,
+        null=True,
+        blank=True,
+    )
+    provider_reference = models.CharField(
+        max_length=150,
+        blank=True,
+        db_index=True,
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.INITIALIZED,
+        db_index=True,
+    )
+
+    provider_fee = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    settlement_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    settlement_currency = models.CharField(max_length=3, blank=True)
+
+    failure_reason = models.TextField(blank=True)
+
+    webhook_received_at = models.DateTimeField(null=True, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["buyer", "status"]),
+            models.Index(fields=["sale", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Payment {self.reference} - {self.status}"

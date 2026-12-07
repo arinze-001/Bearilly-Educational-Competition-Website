@@ -22,6 +22,11 @@ from apps.submissions.services import (
     is_submission_administrator,
 )
 
+from apps.submissions.video_ai import (
+    VideoAIAssessmentError,
+    run_video_ai_assessment,
+)
+
 from apps.submissions.api.serializers import (
     VideoSubmissionSerializer,
     AIVideoAssessmentSerializer,
@@ -203,6 +208,40 @@ class AdminPrepareAIVideoAssessmentView(APIView):
             )
 
         except VideoSubmissionServiceError as exc:
+            return Response(
+                {"detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+
+class AdminRunAIVideoAssessmentView(APIView):
+    """
+    Execute the real OpenAI video assessment.
+
+    Only administrators may trigger automated assessment.
+    Successful assessments always require human review.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, submission_id):
+        if not is_submission_administrator(request.user):
+            return Response(
+                {"detail": "Administrator permission required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        try:
+            result = run_video_ai_assessment(
+                submission_id=submission_id,
+            )
+
+            return Response(
+                result,
+                status=status.HTTP_200_OK,
+            )
+
+        except VideoAIAssessmentError as exc:
             return Response(
                 {"detail": str(exc)},
                 status=status.HTTP_400_BAD_REQUEST,

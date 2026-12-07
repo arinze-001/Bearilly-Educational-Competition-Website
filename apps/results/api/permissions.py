@@ -2,21 +2,21 @@
 from rest_framework.permissions import BasePermission
 
 
+def is_results_administrator(user):
+    """Require both the ADMIN role and Django staff status."""
+    return (
+        user
+        and user.is_authenticated
+        and user.is_staff
+        and getattr(user, "role", None) == "ADMIN"
+    )
+
+
 class IsResultsAdministrator(BasePermission):
-    """Allow only authorized administrators to access result administration."""
+    """Allow only authorized results administrators."""
 
     def has_permission(self, request, view):
-        user = request.user
-
-        return (
-            user
-            and user.is_authenticated
-            and (
-                user.is_staff
-                or user.is_superuser
-                or getattr(user, "role", None) == "ADMIN"
-            )
-        )
+        return is_results_administrator(request.user)
 
 
 class IsResultOwnerOrAdministrator(BasePermission):
@@ -28,11 +28,7 @@ class IsResultOwnerOrAdministrator(BasePermission):
         if not user or not user.is_authenticated:
             return False
 
-        if (
-            user.is_staff
-            or user.is_superuser
-            or getattr(user, "role", None) == "ADMIN"
-        ):
+        if is_results_administrator(user):
             return True
 
         if getattr(user, "role", None) != "STUDENT":

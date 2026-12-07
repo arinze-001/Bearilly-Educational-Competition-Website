@@ -41,22 +41,12 @@ def create_examination_attempt(examination_id, user):
     if student is None:
         raise ValueError("An approved student profile is required.")
 
-    existing_attempt = ExaminationAttempt.objects.filter(
-        examination=examination,
-        student=student,
-    ).first()
-
-    if existing_attempt:
-        return existing_attempt
-
     category = examination.competition_category
     competition = category.competition
     current_time = timezone.now()
 
-    if (
-        competition.start_date
-        and current_time < competition.start_date
-    ):
+    # Check competition dates before looking up an existing attempt.
+    if competition.start_date and current_time < competition.start_date:
         opening_time = format_competition_datetime(
             competition.start_date
         )
@@ -65,10 +55,7 @@ def create_examination_attempt(examination_id, user):
             f"It will open on {opening_time}."
         )
 
-    if (
-        competition.end_date
-        and current_time >= competition.end_date
-    ):
+    if competition.end_date and current_time >= competition.end_date:
         closing_time = format_competition_datetime(
             competition.end_date
         )
@@ -76,6 +63,23 @@ def create_examination_attempt(examination_id, user):
             f"This competition has closed. "
             f"It closed on {closing_time}."
         )
+
+    existing_attempt = ExaminationAttempt.objects.select_for_update().filter(
+        examination=examination,
+        student=student,
+    ).first()
+
+    if existing_attempt:
+        if (
+            existing_attempt.status == ExaminationAttempt.Status.IN_PROGRESS
+            and timezone.now() >= existing_attempt.deadline_at
+        ):
+            return submit_examination_attempt(
+                existing_attempt.id,
+                auto=True,
+            )
+
+        return existing_attempt
 
     registration = CompetitionRegistration.objects.filter(
         student=student,
@@ -148,20 +152,36 @@ def create_examination_attempt(examination_id, user):
 
 def save_student_answer(attempt_question_id, selected_option_id, user):
     expired_attempt_id = None
+    answer = None
 
     with transaction.atomic():
-        attempt_question = AttemptQuestion.objects.select_for_update().filter(
+        question_reference = AttemptQuestion.objects.filter(
             id=attempt_question_id,
             attempt__student__user=user,
+        ).values(
+            "attempt_id"
+        ).first()
+
+        if question_reference is None:
+            raise ValueError("Examination question not found.")
+
+        attempt = ExaminationAttempt.objects.select_for_update().filter(
+            id=question_reference["attempt_id"],
+            student__user=user,
+        ).first()
+
+        if attempt is None:
+            raise ValueError("Examination attempt not found.")
+
+        attempt_question = AttemptQuestion.objects.select_for_update().filter(
+            id=attempt_question_id,
+            attempt=attempt,
         ).select_related(
-            "attempt",
-            "question",
+            "question"
         ).first()
 
         if attempt_question is None:
             raise ValueError("Examination question not found.")
-
-        attempt = attempt_question.attempt
 
         if attempt.status != ExaminationAttempt.Status.IN_PROGRESS:
             raise ValueError("This examination is no longer active.")
@@ -210,7 +230,7 @@ def submit_examination_attempt(attempt_id, auto=False, performed_by=None):
     if attempt.status != ExaminationAttempt.Status.IN_PROGRESS:
         return attempt
 
-    if not auto and timezone.now() >= attempt.deadline_at:
+    if timezone.now() >= attempt.deadline_at:
         auto = True
 
     attempt_questions = list(
@@ -231,8 +251,8 @@ def submit_examination_attempt(attempt_id, auto=False, performed_by=None):
 
     for attempt_question in attempt_questions:
         question = attempt_question.question
-
         question_marks = Decimal(str(question.marks))
+
         total_marks += question_marks
 
         answer = answers.get(attempt_question.id)
@@ -254,7 +274,9 @@ def submit_examination_attempt(attempt_id, auto=False, performed_by=None):
     percentage = percentage.quantize(Decimal("0.01"))
 
     pass_mark = Decimal(
-        str(attempt.examination.competition_category.pass_mark_percentage)
+        str(
+            attempt.examination.competition_category.pass_mark_percentage
+        )
     )
 
     submitted_at = timezone.now()
@@ -306,10 +328,12 @@ def auto_submit_expired_attempts():
     processed = 0
 
     for attempt_id in expired_attempt_ids:
-        submit_examination_attempt(
+        attempt = submit_examination_attempt(
             attempt_id,
             auto=True,
         )
-        processed += 1
+
+        if attempt.status == ExaminationAttempt.Status.AUTO_SUBMITTED:
+            processed += 1
 
     return processed

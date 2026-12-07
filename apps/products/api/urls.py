@@ -4,6 +4,7 @@ from django.urls import path
 from apps.products.api.views import (
     ProductCategoryListView,
     PublishedProductListView,
+    YoungCreatorsLeaderboardView,
     PublishedProductDetailView,
     StudentProductListCreateView,
     StudentProductDetailView,
@@ -18,6 +19,10 @@ from apps.products.api.views import (
     AdminConfirmProductSaleView,
     AdminCancelProductSaleView,
     AdminRefundProductSaleView,
+    PaymentCheckoutView,
+    PaymentStatusView,
+    PaymentVerifyView,
+    FlutterwaveWebhookView,
 )
 
 
@@ -27,6 +32,11 @@ urlpatterns = [
         "categories/",
         ProductCategoryListView.as_view(),
         name="product-category-list",
+    ),
+    path(
+        "leaderboard/",
+        YoungCreatorsLeaderboardView.as_view(),
+        name="young-creators-leaderboard",
     ),
     path(
         "marketplace/",
@@ -110,5 +120,27 @@ urlpatterns = [
         "admin/sales/<int:sale_id>/refund/",
         AdminRefundProductSaleView.as_view(),
         name="admin-product-sale-refund",
+    ),
+
+    # Flutterwave payment gateway
+    path(
+        "payments/checkout/",
+        PaymentCheckoutView.as_view(),
+        name="payment-checkout",
+    ),
+    path(
+        "payments/verify/",
+        PaymentVerifyView.as_view(),
+        name="payment-verify",
+    ),
+    path(
+        "payments/webhook/flutterwave/",
+        FlutterwaveWebhookView.as_view(),
+        name="flutterwave-webhook",
+    ),
+    path(
+        "payments/<uuid:reference>/",
+        PaymentStatusView.as_view(),
+        name="payment-status",
     ),
 ]

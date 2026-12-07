@@ -10,6 +10,7 @@ from apps.submissions.models import (
     AIVideoAssessment,
     VideoReviewLog,
 )
+from apps.submissions.validators import validate_video_upload
 
 
 class VideoSubmissionServiceError(Exception):
@@ -17,16 +18,12 @@ class VideoSubmissionServiceError(Exception):
 
 
 def is_submission_administrator(user):
-    """Check whether a user can administer video submissions."""
-
+    """Require both the ADMIN role and Django staff status."""
     return bool(
         user
         and user.is_authenticated
-        and (
-            user.is_staff
-            or user.is_superuser
-            or getattr(user, "role", None) in ["ADMIN", "STAFF"]
-        )
+        and user.is_staff
+        and getattr(user, "role", None) == "ADMIN"
     )
 
 
@@ -39,7 +36,6 @@ def require_submission_administrator(user):
 
 def get_student_profile(user):
     """Retrieve the student's own profile."""
-
     try:
         return StudentProfile.objects.get(user=user)
     except StudentProfile.DoesNotExist:
@@ -49,8 +45,7 @@ def get_student_profile(user):
 
 
 def validate_video_source(video_file=None, external_video_url=""):
-    """Require exactly one video source."""
-
+    """Require exactly one source and validate uploaded video files."""
     has_file = bool(video_file)
     has_url = bool(external_video_url)
 
@@ -59,6 +54,12 @@ def validate_video_source(video_file=None, external_video_url=""):
             "Provide either a video file or an external video URL, "
             "but not both."
         )
+
+    if video_file:
+        try:
+            validate_video_upload(video_file)
+        except ValueError as exc:
+            raise VideoSubmissionServiceError(str(exc))
 
 
 @transaction.atomic
@@ -72,7 +73,6 @@ def create_video_submission(
     duration_seconds=0,
 ):
     """Create a student's video submission in draft status."""
-
     student = get_student_profile(student_user)
 
     validate_video_source(
@@ -104,13 +104,9 @@ def create_video_submission(
             "Video duration cannot be negative."
         )
 
-    file_size = (
-        video_file.size
-        if video_file is not None
-        else 0
-    )
+    file_size = video_file.size if video_file is not None else 0
 
-    submission = VideoSubmission.objects.create(
+    return VideoSubmission.objects.create(
         student=student,
         competition=competition,
         title=title.strip(),
@@ -122,13 +118,10 @@ def create_video_submission(
         status=VideoSubmission.Status.DRAFT,
     )
 
-    return submission
-
 
 @transaction.atomic
 def submit_video_submission(submission_id, student_user):
     """Submit a student's draft video for assessment."""
-
     student = get_student_profile(student_user)
 
     try:
@@ -158,11 +151,7 @@ def submit_video_submission(submission_id, student_user):
     submission.submitted_at = timezone.now()
 
     submission.save(
-        update_fields=[
-            "status",
-            "submitted_at",
-            "updated_at",
-        ]
+        update_fields=["status", "submitted_at", "updated_at"]
     )
 
     return submission
@@ -170,13 +159,7 @@ def submit_video_submission(submission_id, student_user):
 
 @transaction.atomic
 def prepare_ai_video_assessment(submission_id):
-    """
-    Prepare a submission for external AI assessment.
-
-    This creates a pending assessment record and returns the information
-    required by an AI provider adapter. It does not call an AI provider.
-    """
-
+    """Prepare a submission for external AI assessment."""
     try:
         submission = VideoSubmission.objects.select_for_update().get(
             pk=submission_id
@@ -196,9 +179,7 @@ def prepare_ai_video_assessment(submission_id):
 
     assessment, created = AIVideoAssessment.objects.get_or_create(
         submission=submission,
-        defaults={
-            "decision": AIVideoAssessment.Decision.PENDING,
-        },
+        defaults={"decision": AIVideoAssessment.Decision.PENDING},
     )
 
     if not created and assessment.decision not in [
@@ -223,19 +204,14 @@ def prepare_ai_video_assessment(submission_id):
     )
 
     submission.status = VideoSubmission.Status.AI_PROCESSING
-
-    submission.save(
-        update_fields=["status", "updated_at"]
-    )
+    submission.save(update_fields=["status", "updated_at"])
 
     return {
         "submission_id": submission.id,
         "title": submission.title,
         "description": submission.description,
         "video_file": (
-            submission.video_file.name
-            if submission.video_file
-            else None
+            submission.video_file.name if submission.video_file else None
         ),
         "external_video_url": submission.external_video_url,
         "assessment_id": assessment.id,
@@ -254,13 +230,7 @@ def record_ai_video_assessment(
     assessment_details=None,
     error_message="",
 ):
-    """
-    Save the result returned by an external AI assessment provider.
-
-    AI decisions are recorded for human review. They do not automatically
-    approve or reject a student's submission.
-    """
-
+    """Save AI assessment results for mandatory human review."""
     valid_decisions = [
         AIVideoAssessment.Decision.QUALIFIED,
         AIVideoAssessment.Decision.NOT_QUALIFIED,
@@ -304,9 +274,7 @@ def record_ai_video_assessment(
 
     assessment, created = AIVideoAssessment.objects.get_or_create(
         submission=submission,
-        defaults={
-            "decision": AIVideoAssessment.Decision.PENDING,
-        },
+        defaults={"decision": AIVideoAssessment.Decision.PENDING},
     )
 
     assessment.provider = provider
@@ -317,16 +285,11 @@ def record_ai_video_assessment(
     assessment.assessment_details = assessment_details or {}
     assessment.error_message = error_message
     assessment.assessed_at = timezone.now()
-
     assessment.save()
 
     previous_status = submission.status
-
     submission.status = VideoSubmission.Status.UNDER_REVIEW
-
-    submission.save(
-        update_fields=["status", "updated_at"]
-    )
+    submission.save(update_fields=["status", "updated_at"])
 
     VideoReviewLog.objects.create(
         submission=submission,
@@ -349,7 +312,6 @@ def review_video_submission(
     feedback="",
 ):
     """Allow an authorized administrator to review a video submission."""
-
     require_submission_administrator(reviewer)
 
     allowed_decisions = [
@@ -380,7 +342,6 @@ def review_video_submission(
         )
 
     previous_status = submission.status
-
     submission.status = decision
     submission.reviewed_by = reviewer
     submission.reviewed_at = timezone.now()
@@ -409,7 +370,6 @@ def review_video_submission(
 
 def get_student_video_submissions(student_user):
     """Return only the authenticated student's video submissions."""
-
     student = get_student_profile(student_user)
 
     return (
@@ -421,7 +381,6 @@ def get_student_video_submissions(student_user):
 
 def get_administrator_video_submissions(user, submission_status=None):
     """Return video submissions to authorized administrators."""
-
     require_submission_administrator(user)
 
     submissions = VideoSubmission.objects.all().select_related(

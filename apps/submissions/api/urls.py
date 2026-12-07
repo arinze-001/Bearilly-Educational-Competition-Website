@@ -8,6 +8,7 @@ from apps.submissions.api.views import (
     StudentVideoAssessmentDetailView,
     AdminVideoSubmissionListView,
     AdminPrepareAIVideoAssessmentView,
+    AdminRunAIVideoAssessmentView,
     AdminRecordAIVideoAssessmentView,
     AdminReviewVideoSubmissionView,
     AdminVideoReviewLogListView,
@@ -49,6 +50,11 @@ urlpatterns = [
         "admin/submissions/<int:submission_id>/prepare-ai/",
         AdminPrepareAIVideoAssessmentView.as_view(),
         name="admin-prepare-ai-video-assessment",
+    ),
+    path(
+        "admin/submissions/<int:submission_id>/run-ai/",
+        AdminRunAIVideoAssessmentView.as_view(),
+        name="admin-run-ai-video-assessment",
     ),
     path(
         "admin/submissions/<int:submission_id>/ai-result/",

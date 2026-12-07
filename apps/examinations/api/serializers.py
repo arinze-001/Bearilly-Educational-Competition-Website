@@ -3,10 +3,10 @@ from rest_framework import serializers
 
 from apps.examinations.models import (
     Examination,
-    ExaminationAttempt,
     Question,
-    AttemptQuestion,
     AnswerOption,
+    ExaminationAttempt,
+    AttemptQuestion,
     StudentAnswer,
 )
 
@@ -14,12 +14,31 @@ from apps.examinations.models import (
 class AnswerOptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = AnswerOption
-        fields = [
+        fields = (
             "id",
-            "option_text",
             "option_label",
-        ]
-        read_only_fields = ["id"]
+            "option_text",
+        )
+        read_only_fields = fields
+
+
+class QuestionSerializer(serializers.ModelSerializer):
+    options = AnswerOptionSerializer(
+        many=True,
+        read_only=True,
+    )
+
+    class Meta:
+        model = Question
+        fields = (
+            "id",
+            "question_text",
+            "explanation",
+            "difficulty",
+            "marks",
+            "options",
+        )
+        read_only_fields = fields
 
 
 class ExaminationSerializer(serializers.ModelSerializer):
@@ -27,6 +46,7 @@ class ExaminationSerializer(serializers.ModelSerializer):
         source="competition_category.competition.name",
         read_only=True,
     )
+
     category_name = serializers.CharField(
         source="competition_category.get_level_display",
         read_only=True,
@@ -34,27 +54,18 @@ class ExaminationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Examination
-        fields = [
+        fields = (
             "id",
+            "title",
+            "description",
             "competition_category",
             "competition_name",
             "category_name",
-            "title",
-            "description",
             "total_questions",
             "duration_minutes",
-            "randomize_questions",
-            "randomize_options",
             "is_published",
-            "answer_release_delay_hours",
-            "created_at",
-            "updated_at",
-        ]
-        read_only_fields = [
-            "id",
-            "created_at",
-            "updated_at",
-        ]
+        )
+        read_only_fields = fields
 
 
 class AttemptQuestionSerializer(serializers.ModelSerializer):
@@ -62,46 +73,54 @@ class AttemptQuestionSerializer(serializers.ModelSerializer):
         source="question.question_text",
         read_only=True,
     )
+
     marks = serializers.DecimalField(
         source="question.marks",
-        max_digits=6,
+        max_digits=8,
         decimal_places=2,
         read_only=True,
     )
+
     options = serializers.SerializerMethodField()
+    selected_option = serializers.SerializerMethodField()
 
     class Meta:
         model = AttemptQuestion
-        fields = [
+        fields = (
             "id",
             "question",
             "question_text",
             "marks",
             "display_order",
             "options",
-        ]
+            "selected_option",
+        )
         read_only_fields = fields
 
     def get_options(self, obj):
-        options = obj.question.options.all()
+        options = {
+            option.id: option
+            for option in obj.question.options.all()
+        }
 
-        if obj.option_order:
-            option_map = {
-                option.id: option
-                for option in options
-            }
-            ordered_options = [
-                option_map[option_id]
-                for option_id in obj.option_order
-                if option_id in option_map
-            ]
-            options = ordered_options
+        ordered_options = [
+            options[option_id]
+            for option_id in obj.option_order
+            if option_id in options
+        ]
 
         return AnswerOptionSerializer(
-            options,
+            ordered_options,
             many=True,
-            context=self.context,
         ).data
+
+    def get_selected_option(self, obj):
+        try:
+            answer = obj.student_answer
+        except StudentAnswer.DoesNotExist:
+            return None
+
+        return answer.selected_option_id
 
 
 class ExaminationAttemptSerializer(serializers.ModelSerializer):
@@ -109,6 +128,7 @@ class ExaminationAttemptSerializer(serializers.ModelSerializer):
         source="examination.title",
         read_only=True,
     )
+
     questions = AttemptQuestionSerializer(
         source="attempt_questions",
         many=True,
@@ -117,7 +137,7 @@ class ExaminationAttemptSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ExaminationAttempt
-        fields = [
+        fields = (
             "id",
             "examination",
             "examination_title",
@@ -132,7 +152,7 @@ class ExaminationAttemptSerializer(serializers.ModelSerializer):
             "percentage",
             "is_passed",
             "questions",
-        ]
+        )
         read_only_fields = fields
 
 
@@ -141,6 +161,7 @@ class StudentAnswerSerializer(serializers.ModelSerializer):
         source="selected_option.option_text",
         read_only=True,
     )
+
     selected_option_label = serializers.CharField(
         source="selected_option.option_label",
         read_only=True,
@@ -148,15 +169,15 @@ class StudentAnswerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = StudentAnswer
-        fields = [
+        fields = (
             "id",
             "attempt_question",
             "selected_option",
             "selected_option_text",
             "selected_option_label",
             "answered_at",
-        ]
-        read_only_fields = [
+        )
+        read_only_fields = (
             "id",
             "answered_at",
-        ]
+        )

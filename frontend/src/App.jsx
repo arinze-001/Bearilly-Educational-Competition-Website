@@ -1,4 +1,6 @@
+
 import { useEffect, useState } from "react";
+import heroImage from "./assets/hero.png";
 
 import Examinations from "./Examinations";
 import VideoSubmissions from "./VideoSubmissions";
@@ -12,10 +14,12 @@ import PaymentReturn from "./PaymentReturn";
 import AdminVideoAssessment from "./AdminVideoAssessment";
 import AdminExaminations from "./AdminExaminations";
 import BearillyPurpose from "./BearillyPurpose";
+import PasswordRecovery from "./PasswordRecovery";
+import BearMascot from "./BearMascot";
 
 import {
   getAccessToken,
-  getStudentProfile,
+  getAccountProfile,
   getStudentDetails,
   createStudentDetails,
   getCompetitions,
@@ -108,11 +112,21 @@ function isStudent(account) {
 ========================================= */
 
 function App() {
-  const [page, setPage] = useState(
-    window.location.pathname === "/payment/return"
-      ? "payment-return"
-      : "home"
-  );
+  const [page, setPage] = useState(() => {
+    if (window.location.pathname === "/payment/return") {
+      return "payment-return";
+    }
+
+    if (window.location.pathname === "/reset-password") {
+      return "reset-password";
+    }
+
+    if (window.location.pathname === "/forgot-password") {
+      return "forgot-password";
+    }
+
+    return "home";
+  });
 
   /* =========================================
      GLOBAL DARK MODE / LIGHT MODE
@@ -134,8 +148,7 @@ function App() {
     }
   }, [theme]);
 
-  // Keep your existing state declarations below this line.
-
+  const [menuOpen, setMenuOpen] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
 
   const [user, setUser] = useState(null);
@@ -287,6 +300,17 @@ function App() {
 
   useEffect(() => {
     async function restoreSession() {
+      // Do not restore a logged-in session over password recovery pages.
+      if (
+        window.location.pathname === "/reset-password" ||
+        window.location.pathname === "/forgot-password" ||
+        page === "forgot-password" ||
+        page === "reset-password"
+      ) {
+        setSessionReady(true);
+        return;
+      }
+
       if (!getAccessToken()) {
         setSessionReady(true);
         return;
@@ -320,7 +344,7 @@ function App() {
           }
         }
 
-        const account = await getStudentProfile();
+        const account = await getAccountProfile();
 
         setUser(account);
 
@@ -408,7 +432,12 @@ function App() {
   ========================================= */
 
   useEffect(() => {
-    if (!sessionReady || !getAccessToken()) {
+    if (
+      !sessionReady ||
+      !getAccessToken() ||
+      page === "forgot-password" ||
+      page === "reset-password"
+    ) {
       return;
     }
 
@@ -550,7 +579,7 @@ function App() {
     try {
       await loginStudent(loginForm.username, loginForm.password);
 
-      const account = await getStudentProfile();
+      const account = await getAccountProfile();
       setUser(account);
 
       setLoginForm({
@@ -824,106 +853,213 @@ function App() {
   ========================================= */
 
   return (
-<div className="bearilly-app" data-theme={theme}>
-<header className="site-header">
-  <a
-    className="brand"
-    href="#"
-    onClick={(event) => {
-      event.preventDefault();
-      navigate("home");
-    }}
-  >
-    <span className="brand-mark">B</span>
-    <span>
-      <strong>BEARILLY</strong>
-      <small>EDUCATIONAL COMPETITION</small>
-    </span>
-  </a>
+    <div className="bearilly-app" data-theme={theme}>
+      <header className="site-header">
+        <a
+          className="brand"
+          href="#"
+          onClick={(event) => {
+            event.preventDefault();
+            setMenuOpen(false);
+            navigate("home");
+          }}
+        >
+          <span className="brand-bear" role="img" aria-label="Bear">
+            🐻
+          </span>
+          <span>
+            <strong>BEARILLY</strong>
+            <small>EDUCATIONAL COMPETITION</small>
+          </span>
+        </a>
 
-  <nav className="main-nav" aria-label="Main navigation">
-    <button type="button" onClick={() => navigate("home")}>
-      Home
-    </button>
-    <button type="button" onClick={() => navigate("competitions")}>
-      Competitions
-    </button>
-    <button type="button" onClick={() => navigate("young-creators")}>
-      Young Creators
-    </button>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={() =>
+              setTheme((current) =>
+                current === "dark" ? "light" : "dark"
+              )
+            }
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          >
+            <span aria-hidden="true">
+              {theme === "dark" ? "Sun" : "Moon"}
+            </span>
+            <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+          </button>
 
-    {user && (
-      <button
-        type="button"
-        onClick={() =>
-          navigate(
-            isAdministrator(user)
-              ? "admin-dashboard"
-              : isTeacher(user)
-                ? "teacher-dashboard"
-                : isGuardian(user)
-                  ? "guardian-dashboard"
-                  : "dashboard"
-          )
-        }
-      >
-        Dashboard
-      </button>
-    )}
+          {user ? (
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={handleLogout}
+            >
+              Sign Out
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={() => navigate("login")}
+              >
+                Log In
+              </button>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => navigate("register")}
+              >
+                Register
+              </button>
+            </>
+          )}
+        </div>
 
-    {user && isStudent(user) && !studentDetails && (
-      <button type="button" onClick={() => navigate("student-profile")}>
-        Complete Profile
-      </button>
-    )}
-  </nav>
-
-  <div className="header-actions">
-    <button
-      type="button"
-      className="theme-toggle"
-      onClick={() =>
-        setTheme((current) => current === "dark" ? "light" : "dark")
-      }
-      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-      title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-    >
-      <span aria-hidden="true">
-        {theme === "dark" ? "Sun" : "Moon"}
-      </span>
-      <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
-    </button>
-
-    {user ? (
-      <button
-        type="button"
-        className="button button-outline"
-        onClick={handleLogout}
-      >
-        Sign Out
-      </button>
-    ) : (
-      <>
         <button
           type="button"
-          className="button button-outline"
-          onClick={() => navigate("login")}
+          className="mobile-menu-button"
+          onClick={() => setMenuOpen(true)}
+          aria-label="Open navigation menu"
+          aria-expanded={menuOpen}
         >
-          Log In
+          <span></span>
+          <span></span>
+          <span></span>
         </button>
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => navigate("register")}
+      </header>
+
+      {menuOpen && (
+        <div
+          className="drawer-backdrop"
+          onClick={() => setMenuOpen(false)}
         >
-          Register
-        </button>
-      </>
-    )}
-  </div>
-</header>
+          <aside
+            className="navigation-drawer"
+            onClick={(event) => event.stopPropagation()}
+            aria-label="Mobile navigation"
+          >
+            <div className="drawer-header">
+              <div className="drawer-brand">
+                <img src={heroImage} alt="" />
+                <strong>BEARILLY</strong>
+              </div>
 
+              <button
+                type="button"
+                className="drawer-close"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close navigation menu"
+              >
+                ×
+              </button>
+            </div>
 
+            <nav className="drawer-links">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate("home");
+                }}
+              >
+                Home
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  navigate("competitions");
+                }}
+              >
+                Competitions
+              </button>
+
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate(
+                      isAdministrator(user)
+                        ? "admin-dashboard"
+                        : isTeacher(user)
+                          ? "teacher-dashboard"
+                          : isGuardian(user)
+                            ? "guardian-dashboard"
+                            : "dashboard"
+                    );
+                  }}
+                >
+                  My Dashboard
+                </button>
+              )}
+
+              {user && isStudent(user) && !studentDetails && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    navigate("student-profile");
+                  }}
+                >
+                  Complete Profile
+                </button>
+              )}
+
+              <div className="drawer-divider"></div>
+
+              {!user ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate("login");
+                    }}
+                  >
+                    Log In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      navigate("register");
+                    }}
+                  >
+                    Register
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    handleLogout();
+                  }}
+                >
+                  Sign Out
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  setTheme((current) =>
+                    current === "dark" ? "light" : "dark"
+                  )
+                }
+              >
+                Switch to {theme === "dark" ? "Light" : "Dark"} Mode
+              </button>
+            </nav>
+          </aside>
+        </div>
+      )}
 
       <main>
         {message && (
@@ -953,10 +1089,10 @@ function App() {
                 </span>
 
                 <h1>
-                  Discover Your
-                  <span> Potential.</span>
+                  Discover. Learn.
+                  <span> Compete.</span>
                   <br />
-                  Shape Your Future.
+                  Succeed.
                 </h1>
 
                 <p>
@@ -971,14 +1107,14 @@ function App() {
                     className="button button-primary button-large"
                     onClick={() => navigate("register")}
                   >
-                    Join the Competition
+                    Student Registration
                   </button>
 
                   <button
                     className="button button-light button-large"
-                    onClick={() => navigate("competitions")}
+                    onClick={() => navigate("login")}
                   >
-                    Explore Competitions
+                    Student Login
                   </button>
                 </div>
 
@@ -988,20 +1124,15 @@ function App() {
                 </div>
               </div>
 
-              <div className="hero-visual">
+              <div className="hero-visual hero-mascot-visual">
                 <div className="hero-decoration decoration-one"></div>
                 <div className="hero-decoration decoration-two"></div>
 
-                <div className="hero-card">
-                  <div className="hero-card-icon">✦</div>
-                  <span>YOUR JOURNEY STARTS HERE</span>
-                  <h2>Think Big.</h2>
-                  <h2 className="gold-text">Achieve More.</h2>
-                  <div className="hero-card-line"></div>
-                  <p>Knowledge • Creativity • Excellence</p>
-                </div>
+                 <BearMascot />
 
-                <div className="floating-badge">BE YOUR BEST</div>
+                <div className="floating-badge">
+                  DISCOVER · LEARN · ACHIEVE
+                </div>
               </div>
             </section>
 
@@ -1051,15 +1182,10 @@ function App() {
                   <div className="feature-icon">🎨</div>
                   <h3>Young Creators Studio</h3>
                   <p>
-                    Turn creative ideas into products and showcase
-                    approved student creations.
+                    Explore creativity, showcase original ideas
+                    and develop your talents through meaningful
+                    projects.
                   </p>
-                  <button
-                    className="text-button"
-                    onClick={() => navigate("young-creators")}
-                  >
-                    Explore Young Creators →
-                  </button>
                 </article>
               </div>
             </section>
@@ -1255,6 +1381,17 @@ function App() {
                 />
               </label>
 
+              {/* FORGOT PASSWORD LINK */}
+
+              <p className="form-switch">
+                <button
+                  type="button"
+                  onClick={() => navigate("forgot-password")}
+                >
+                  Forgot Password?
+                </button>
+              </p>
+
               <button
                 className="button button-primary button-large full-width"
                 type="submit"
@@ -1311,6 +1448,22 @@ function App() {
               </form>
             </div>
           </section>
+        )}
+
+        {/* PASSWORD RECOVERY */}
+
+        {page === "forgot-password" && (
+          <PasswordRecovery
+            mode="request"
+            onBack={() => navigate("login")}
+          />
+        )}
+
+        {page === "reset-password" && (
+          <PasswordRecovery
+            mode="reset"
+            onBack={() => navigate("login")}
+          />
         )}
 
         {/* STUDENT PROFILE CREATION */}
@@ -1550,8 +1703,6 @@ function App() {
                 </button>
               </article>
 
-              {/* SIXTH CARD: COMPETITION MANAGEMENT */}
-
               <article className="dashboard-card">
                 <div className="feature-icon">🏆</div>
                 <h3>Competition &amp; Registration Management</h3>
@@ -1612,7 +1763,7 @@ function App() {
         {/* ADMIN VIDEO ASSESSMENT & REVIEW */}
 
         {page === "admin-video-assessment" &&
-          isAdministrator(user) && <AdminVideoAssessment />}
+          isAdministrator(user) && <AdminVideoAssessment onBack={() => navigate("admin-dashboard")} />}
 
         {/* TEACHER DASHBOARD */}
 
@@ -1950,8 +2101,6 @@ function App() {
                   Open Video Submission Portal →
                 </button>
               </article>
-
-              {/* RESTORED YOUNG CREATORS STUDIO CARD */}
 
               <article className="dashboard-card">
                 <div className="feature-icon">🎨</div>

@@ -615,7 +615,10 @@ def run_video_ai_assessment(submission_id):
         raise
 
     except IntegrationConnectionError as exc:
-        message = "The OpenAI assessment service encountered an error."
+        message = (
+            str(exc).strip()
+            or "The OpenAI assessment service encountered an error."
+        )
         record_assessment_failure(submission_id, message)
         raise VideoAIAssessmentError(message) from exc
 

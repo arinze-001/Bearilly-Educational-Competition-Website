@@ -172,3 +172,66 @@ class UserProfileSerializer(serializers.ModelSerializer):
             )
 
         return image
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField(
+        write_only=True,
+        style={"input_type": "password"},
+    )
+    password_confirm = serializers.CharField(
+        write_only=True,
+        style={"input_type": "password"},
+    )
+
+    def validate(self, attrs):
+        from django.contrib.auth.password_validation import (
+            validate_password,
+        )
+        from django.utils.encoding import force_str
+        from django.utils.http import urlsafe_base64_decode
+
+        try:
+            user_id = force_str(
+                urlsafe_base64_decode(attrs["uid"])
+            )
+            user = User.objects.get(
+                pk=user_id,
+                is_active=True,
+            )
+        except (
+            TypeError,
+            ValueError,
+            OverflowError,
+            User.DoesNotExist,
+        ):
+            raise serializers.ValidationError({
+                "token": "This password-reset link is invalid or expired."
+            })
+
+        from django.contrib.auth.tokens import default_token_generator
+
+        if not default_token_generator.check_token(
+            user,
+            attrs["token"],
+        ):
+            raise serializers.ValidationError({
+                "token": "This password-reset link is invalid or expired."
+            })
+
+        if attrs["password"] != attrs["password_confirm"]:
+            raise serializers.ValidationError({
+                "password_confirm": "Passwords do not match."
+            })
+
+        validate_password(attrs["password"], user=user)
+
+        attrs["user"] = user
+        return attrs
+

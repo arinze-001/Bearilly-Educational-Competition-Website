@@ -220,6 +220,40 @@ export async function resendVerificationEmail(email) {
   });
 }
 
+/* =========================================
+   PASSWORD RESET AND RECOVERY
+========================================= */
+
+export async function requestPasswordReset(email) {
+  return apiRequest("/accounts/password-reset/", {
+    method: "POST",
+    auth: false,
+    body: { email },
+  });
+}
+
+export async function confirmPasswordReset({
+  uid,
+  token,
+  password,
+  password_confirm,
+}) {
+  return apiRequest("/accounts/password-reset/confirm/", {
+    method: "POST",
+    auth: false,
+    body: {
+      uid,
+      token,
+      password,
+      password_confirm,
+    },
+  });
+}
+
+/* =========================================
+   STUDENT LOGIN
+========================================= */
+
 export async function loginStudent(username, password) {
   const data = await apiRequest("/accounts/login/", {
     method: "POST",
@@ -232,10 +266,6 @@ export async function loginStudent(username, password) {
 
   saveTokens(data);
   return data;
-}
-
-export async function getStudentProfile() {
-  return apiRequest("/accounts/profile/");
 }
 
 /* =========================================
@@ -260,6 +290,10 @@ export async function updateAccountProfile(profileData) {
 
 export async function getStudentDetails() {
   return apiRequest("/students/profile/");
+}
+
+export async function getStudentProfile() {
+  return getStudentDetails();
 }
 
 export async function createStudentDetails(profileData) {
@@ -637,12 +671,12 @@ export async function getPublishedProduct(productId) {
   });
 }
 
-
 /* =========================================
    YOUNG CREATORS LEADERBOARDS
 ========================================= */
 
 // Young Creators Sales Champions
+
 export async function getCreatorsLeaderboard() {
   return apiRequest("/products/leaderboard/", {
     auth: false,
@@ -650,13 +684,12 @@ export async function getCreatorsLeaderboard() {
 }
 
 // Academic Examination Champions
+
 export async function getAcademicLeaderboard() {
   return apiRequest("/results/leaderboard/", {
     auth: false,
   });
 }
-
-
 
 /* =========================================
    ADMIN PRODUCT MODERATION

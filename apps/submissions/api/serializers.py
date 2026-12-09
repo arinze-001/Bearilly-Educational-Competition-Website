@@ -138,6 +138,17 @@ class VideoReviewLogSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+class AdminVideoSubmissionSerializer(VideoSubmissionSerializer):
+    ai_assessment = AIVideoAssessmentSerializer(read_only=True)
+
+    class Meta(VideoSubmissionSerializer.Meta):
+        fields = VideoSubmissionSerializer.Meta.fields + [
+            "ai_assessment",
+        ]
+        read_only_fields = (
+            VideoSubmissionSerializer.Meta.read_only_fields
+            + ["ai_assessment"]
+        )
 
 class VideoSubmissionCreateSerializer(serializers.Serializer):
     competition_id = serializers.IntegerField(min_value=1)

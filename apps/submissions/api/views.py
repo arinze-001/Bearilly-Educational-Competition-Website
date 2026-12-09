@@ -29,6 +29,7 @@ from apps.submissions.video_ai import (
 
 from apps.submissions.api.serializers import (
     VideoSubmissionSerializer,
+    AdminVideoSubmissionSerializer,
     AIVideoAssessmentSerializer,
     VideoReviewLogSerializer,
     VideoSubmissionCreateSerializer,
@@ -172,7 +173,7 @@ class AdminVideoSubmissionListView(APIView):
                 submission_status=submission_status,
             )
 
-            serializer = VideoSubmissionSerializer(
+            serializer = AdminVideoSubmissionSerializer(
                 submissions,
                 many=True,
                 context={"request": request},
@@ -198,12 +199,12 @@ class AdminPrepareAIVideoAssessmentView(APIView):
             )
 
         try:
-            assessment_request = prepare_ai_video_assessment(
-                submission_id=submission_id
+            assessment = prepare_ai_video_assessment(
+                submission_id=submission_id,
             )
 
             return Response(
-                assessment_request,
+                AIVideoAssessmentSerializer(assessment).data,
                 status=status.HTTP_200_OK,
             )
 

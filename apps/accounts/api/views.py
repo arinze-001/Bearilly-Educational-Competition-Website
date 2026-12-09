@@ -26,10 +26,11 @@ from rest_framework_simplejwt.views import (
 from apps.accounts.api.serializers import (
     BearillyTokenObtainPairSerializer,
     BearillyTokenRefreshSerializer,
+    PasswordResetRequestSerializer,
+    PasswordResetConfirmSerializer,
     StudentRegistrationSerializer,
     UserProfileSerializer,
 )
-
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -257,3 +258,96 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(
+            data=request.data
+        )
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+
+        user = User.objects.filter(
+            email__iexact=email,
+            is_active=True,
+        ).first()
+
+        if user:
+            from django.contrib.auth.tokens import (
+                default_token_generator,
+            )
+            from django.utils.encoding import force_bytes
+            from django.utils.http import urlsafe_base64_encode
+
+            uid = urlsafe_base64_encode(
+                force_bytes(user.pk)
+            )
+            token = default_token_generator.make_token(user)
+
+            reset_url = (
+                f"{settings.FRONTEND_URL.rstrip('/')}"
+                f"/reset-password?uid={uid}&token={token}"
+            )
+
+            try:
+                send_mail(
+                    subject="Reset your BEARILLY password",
+                    message=(
+                        f"Hello {user.first_name or user.username},\n\n"
+                        "We received a request to reset your "
+                        "BEARILLY account password.\n\n"
+                        "Use the link below to choose a new password:\n\n"
+                        f"{reset_url}\n\n"
+                        "This link expires after one hour. "
+                        "If you did not request this, ignore this email.\n\n"
+                        "BEARILLY Educational Competition"
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                logger.exception(
+                    "BEARILLY password-reset email delivery failed."
+                )
+
+        return Response(
+            {
+                "message": (
+                    "If an account exists with that email address, "
+                    "password-reset instructions will be sent."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(
+            data=request.data
+        )
+        serializer.is_valid(raise_exception=True)
+
+        user = serializer.validated_data["user"]
+        new_password = serializer.validated_data["password"]
+
+        user.set_password(new_password)
+        user.save(update_fields=["password"])
+
+        return Response(
+            {
+                "message": (
+                    "Your BEARILLY password has been reset successfully. "
+                    "You can now log in with your new password."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+

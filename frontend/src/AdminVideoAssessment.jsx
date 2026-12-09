@@ -25,6 +25,8 @@ const REVIEW_DECISIONS = [
   "RESUBMISSION_REQUIRED",
 ];
 
+const RETRYABLE_AI_DECISIONS = ["ERROR", "PENDING"];
+
 function getList(data) {
   return Array.isArray(data) ? data : data?.results || [];
 }
@@ -66,7 +68,7 @@ function getErrorMessage(error, fallback) {
   return error?.message || fallback;
 }
 
-export default function AdminVideoAssessment() {
+export default function AdminVideoAssessment({ onBack }) {
   const [submissions, setSubmissions] = useState([]);
   const [selectedId, setSelectedId] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("ALL");
@@ -90,6 +92,21 @@ export default function AdminVideoAssessment() {
   const selectedSubmission = submissions.find(
     (submission) => String(submission.id) === String(selectedId)
   );
+
+  const aiAssessment = selectedSubmission?.ai_assessment || null;
+
+  const aiDecision = String(
+    aiAssessment?.decision || ""
+  ).toUpperCase();
+
+  const canRunAI =
+    selectedSubmission?.status === "SUBMITTED" ||
+    (
+      selectedSubmission?.status === "AI_PROCESSING" &&
+      RETRYABLE_AI_DECISIONS.includes(aiDecision)
+    );
+
+  const isRetry = selectedSubmission?.status === "AI_PROCESSING";
 
   /* =========================================
      LOAD ADMIN VIDEO SUBMISSIONS
@@ -184,21 +201,20 @@ export default function AdminVideoAssessment() {
   }
 
   /* =========================================
-     RUN REAL OPENAI ASSESSMENT
+     RUN OR RETRY OPENAI ASSESSMENT
   ========================================= */
 
   async function handleRunAIAssessment() {
-    if (!selectedSubmission) return;
+    if (!selectedSubmission || !canRunAI) return;
 
-    if (selectedSubmission.status !== "SUBMITTED") {
-      setError(
-        "Only submissions with SUBMITTED status can start a new AI assessment."
-      );
-      return;
-    }
+    const submissionId = selectedSubmission.id;
+
+    const actionText = isRetry
+      ? "Retry the OpenAI video assessment"
+      : "Run the OpenAI video assessment";
 
     const confirmed = window.confirm(
-      "Run the real OpenAI video assessment for this submission? This uses your connected OpenAI API and may incur API charges. The result will be advisory and will require human review."
+      `${actionText} for this submission? This uses your connected OpenAI API and may incur API charges. The result will be advisory and will require human review.`
     );
 
     if (!confirmed) return;
@@ -207,8 +223,6 @@ export default function AdminVideoAssessment() {
     setMessage("");
     setAiResult(null);
     setRunningAI(true);
-
-    const submissionId = selectedSubmission.id;
 
     try {
       const result = await runAIVideoAssessment(submissionId);
@@ -228,6 +242,9 @@ export default function AdminVideoAssessment() {
           "The OpenAI video assessment could not be completed."
         )
       );
+
+      // Refresh so the latest backend error and retry state appear.
+      await loadSubmissions();
     } finally {
       setRunningAI(false);
     }
@@ -312,6 +329,15 @@ export default function AdminVideoAssessment() {
 
   return (
     <section className="dashboard-page">
+      <button
+        type="button"
+        className="button button-outline"
+        onClick={onBack}
+        style={{ marginBottom: "16px" }}
+      >
+        &larr; Back to Admin Dashboard
+      </button>
+
       <div className="dashboard-heading">
         <div>
           <span className="eyebrow">BEARILLY ADMINISTRATION</span>
@@ -346,12 +372,12 @@ export default function AdminVideoAssessment() {
           OpenAI analyses representative frames extracted from
           uploaded videos. It does not assess audio or unseen
           portions of a video. AI scores are preliminary and
-          advisory. An authorised human reviewer must make the
-          final competition decision.
+          advisory. An authorised human reviewer must make
+          the final competition decision.
         </p>
         <p>
-          Running an assessment uses your connected OpenAI API
-          and may incur API charges.
+          Running or retrying an assessment uses your connected
+          OpenAI API and may incur API charges.
         </p>
       </div>
 
@@ -408,7 +434,7 @@ export default function AdminVideoAssessment() {
                   key={submission.id}
                   value={String(submission.id)}
                 >
-                  #{submission.id} — {submission.title} (
+                  #{submission.id} - {submission.title} (
                   {submission.status?.replaceAll("_", " ")})
                 </option>
               ))}
@@ -498,17 +524,89 @@ export default function AdminVideoAssessment() {
               </div>
             )}
 
-            {/* RUN AI ASSESSMENT */}
+            {/* AI ASSESSMENT STATUS AND ERROR */}
 
-            {selectedSubmission.status === "SUBMITTED" && (
-              <div className="video-form-card">
-                <h3>OpenAI Video Assessment</h3>
+            {selectedSubmission.status === "AI_PROCESSING" && (
+              <div className="video-information">
+                <h3>AI Assessment Status</h3>
 
                 <p>
-                  Run the connected OpenAI assessment service.
-                  The backend extracts representative frames,
-                  evaluates them against the configured rubric
-                  and sends the result to human review.
+                  <strong>Assessment decision:</strong>{" "}
+                  {aiAssessment?.decision
+                    ? aiAssessment.decision.replaceAll("_", " ")
+                    : "Assessment record unavailable"}
+                </p>
+
+                {aiAssessment?.provider && (
+                  <p>
+                    <strong>Provider:</strong>{" "}
+                    {aiAssessment.provider}
+                  </p>
+                )}
+
+                {aiAssessment?.model_version && (
+                  <p>
+                    <strong>Model:</strong>{" "}
+                    {aiAssessment.model_version}
+                  </p>
+                )}
+
+                {aiAssessment?.assessed_at && (
+                  <p>
+                    <strong>Last assessment attempt:</strong>{" "}
+                    {formatDate(aiAssessment.assessed_at)}
+                  </p>
+                )}
+
+                {aiAssessment?.error_message && (
+                  <div className="video-feedback-panel">
+                    <h3>Assessment Error</h3>
+                    <p>{aiAssessment.error_message}</p>
+                  </div>
+                )}
+
+                {aiDecision === "PENDING" && (
+                  <p>
+                    The assessment was prepared but has no completed
+                    result. An administrator can retry it.
+                  </p>
+                )}
+
+                {aiDecision === "ERROR" && (
+                  <p>
+                    The previous assessment failed. An administrator
+                    can retry it after checking the error above.
+                  </p>
+                )}
+
+                {!canRunAI && (
+                  <p>
+                    This submission does not currently have an
+                    eligible assessment retry state.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* RUN OR RETRY AI ASSESSMENT */}
+
+            {canRunAI && (
+              <div className="video-form-card">
+                <h3>
+                  {isRetry
+                    ? "Retry OpenAI Video Assessment"
+                    : "OpenAI Video Assessment"}
+                </h3>
+
+                <p>
+                  {isRetry
+                    ? "Retry the incomplete or failed assessment using the connected OpenAI service."
+                    : "Run the connected OpenAI assessment service. The backend extracts representative frames and evaluates them against the configured rubric."}
+                </p>
+
+                <p>
+                  The result is advisory and must still receive
+                  human review.
                 </p>
 
                 <button
@@ -519,29 +617,93 @@ export default function AdminVideoAssessment() {
                 >
                   {runningAI
                     ? "Running OpenAI Assessment..."
-                    : "Run AI Assessment"}
+                    : isRetry
+                      ? "Retry AI Assessment"
+                      : "Run AI Assessment"}
                 </button>
               </div>
             )}
 
-            {selectedSubmission.status === "AI_PROCESSING" && (
+            {/* HUMAN REVIEW AVAILABILITY */}
+
+            {selectedSubmission.status === "UNDER_REVIEW" && (
               <div className="video-information">
-                <h3>AI Assessment Processing</h3>
+                <h3>AI Assessment Completed</h3>
                 <p>
-                  This submission is currently marked as
-                  AI PROCESSING. Refresh after the assessment
-                  finishes. Failed assessments may be retryable
-                  by the backend.
+                  This submission is awaiting its final authorised
+                  human review.
                 </p>
               </div>
             )}
           </article>
 
-          {/* AI ASSESSMENT RESULT */}
+          {/* STORED AI ASSESSMENT RESULT */}
+
+          {aiAssessment && (
+            <div className="video-form-card">
+              <h2>Stored AI Assessment</h2>
+
+              <div className="video-submission-details">
+                <p>
+                  <strong>Assessment ID:</strong>{" "}
+                  {aiAssessment.id ?? "Not available"}
+                </p>
+
+                <p>
+                  <strong>Provider:</strong>{" "}
+                  {aiAssessment.provider || "Not available"}
+                </p>
+
+                <p>
+                  <strong>Model:</strong>{" "}
+                  {aiAssessment.model_version || "Not available"}
+                </p>
+
+                <p>
+                  <strong>Preliminary score:</strong>{" "}
+                  {aiAssessment.score ?? "Not available"} / 100
+                </p>
+
+                <p>
+                  <strong>AI decision:</strong>{" "}
+                  {String(
+                    aiAssessment.decision || "Not available"
+                  ).replaceAll("_", " ")}
+                </p>
+
+                <p>
+                  <strong>Assessed:</strong>{" "}
+                  {formatDate(aiAssessment.assessed_at)}
+                </p>
+              </div>
+
+              {aiAssessment.error_message && (
+                <div className="video-feedback-panel">
+                  <h3>Assessment Error Details</h3>
+                  <p>{aiAssessment.error_message}</p>
+                </div>
+              )}
+
+              {aiAssessment.assessment_details && (
+                <details>
+                  <summary>View complete AI assessment details</summary>
+                  <pre>
+                    {JSON.stringify(
+                      aiAssessment.assessment_details,
+                      null,
+                      2
+                    )}
+                  </pre>
+                </details>
+              )}
+            </div>
+          )}
+
+          {/* LATEST AI RESULT FROM THIS SESSION */}
 
           {aiResult && (
             <div className="video-form-card">
-              <h2>AI Assessment Result</h2>
+              <h2>Latest AI Assessment Response</h2>
 
               <div className="video-submission-details">
                 <p>
@@ -571,18 +733,16 @@ export default function AdminVideoAssessment() {
 
                 <p>
                   <strong>AI decision:</strong>{" "}
-                  {String(aiResult.decision || "Not available").replaceAll(
-                    "_",
-                    " "
-                  )}
+                  {String(
+                    aiResult.decision || "Not available"
+                  ).replaceAll("_", " ")}
                 </p>
 
                 <p>
                   <strong>Submission status:</strong>{" "}
-                  {String(aiResult.status || "Not available").replaceAll(
-                    "_",
-                    " "
-                  )}
+                  {String(
+                    aiResult.status || "Not available"
+                  ).replaceAll("_", " ")}
                 </p>
 
                 <p>
@@ -675,7 +835,9 @@ export default function AdminVideoAssessment() {
             {loadingLogs && <p>Loading review history...</p>}
 
             {!loadingLogs && reviewLogs.length === 0 && (
-              <p>No review history is available for this submission.</p>
+              <p>
+                No review history is available for this submission.
+              </p>
             )}
 
             {!loadingLogs &&
@@ -686,7 +848,7 @@ export default function AdminVideoAssessment() {
                 >
                   <p>
                     <strong>Action:</strong>{" "}
-                    {log.previous_status || "Created"} {"→"}{" "}
+                    {log.previous_status || "Created"} {"->"}{" "}
                     {log.new_status || "Updated"}
                   </p>
 

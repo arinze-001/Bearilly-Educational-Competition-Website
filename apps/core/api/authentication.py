@@ -25,6 +25,10 @@ class PasswordBoundJWTAuthentication(JWTAuthentication):
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
         fingerprint = validated_token.get("password_fingerprint")
+
         if not matches_password_token_fingerprint(user, fingerprint):
-            raise AuthenticationFailed("The token is no longer valid.")
+            raise AuthenticationFailed(
+                "The token is no longer valid. Please log in again."
+            )
+
         return user

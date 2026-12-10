@@ -1,4 +1,3 @@
-
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -14,9 +13,6 @@ admin.site.index_title = "Welcome to Bearilly Administration"
 urlpatterns = [
     # Django Administration
     path("admin/", admin.site.urls),
-
-    # Core authentication and shared API
-    path("api/v1/", include("apps.core.api.urls")),
 
     # Authentication and Accounts
     path("api/v1/accounts/", include("apps.accounts.api.urls")),
@@ -48,7 +44,7 @@ urlpatterns = [
     # Finale, Judging, Rankings and Winners
     path("api/v1/finale/", include("apps.finale.api.urls")),
 
-    # BEARILLY AI Integration and Automation Hub
+    # AI Integration and Automation
     path("api/v1/integrations/", include("apps.integrations.api.urls")),
 
     # Notifications and Common Services

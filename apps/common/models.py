@@ -18,7 +18,8 @@ class Notification(models.Model):
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="notifications",
+        related_name="common_notifications",
+        related_query_name="common_notification",
     )
 
     notification_type = models.CharField(
@@ -29,12 +30,9 @@ class Notification(models.Model):
 
     title = models.CharField(max_length=200)
     message = models.TextField()
-
     action_url = models.CharField(max_length=500, blank=True)
-
     is_read = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True)
-
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -66,10 +64,8 @@ class NotificationLog(models.Model):
         choices=DeliveryStatus.choices,
         default=DeliveryStatus.PENDING,
     )
-
     provider_reference = models.CharField(max_length=255, blank=True)
     error_message = models.TextField(blank=True)
-
     attempted_at = models.DateTimeField(auto_now_add=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
 

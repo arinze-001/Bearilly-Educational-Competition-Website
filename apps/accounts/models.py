@@ -4,6 +4,24 @@ from django.db import models
 
 
 class User(AbstractUser):
+    groups = models.ManyToManyField(
+        "auth.Group",
+        blank=True,
+        related_name="legacy_accounts_user_set",
+        related_query_name="legacy_accounts_user",
+        help_text="The groups this legacy account belongs to.",
+        verbose_name="groups",
+    )
+
+    user_permissions = models.ManyToManyField(
+        "auth.Permission",
+        blank=True,
+        related_name="legacy_accounts_user_set",
+        related_query_name="legacy_accounts_user",
+        help_text="Specific permissions for this legacy account.",
+        verbose_name="user permissions",
+    )
+
     class Role(models.TextChoices):
         STUDENT = "STUDENT", "Student"
         TEACHER = "TEACHER", "Teacher"

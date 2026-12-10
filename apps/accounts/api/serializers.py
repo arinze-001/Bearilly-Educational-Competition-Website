@@ -11,6 +11,11 @@ from rest_framework_simplejwt.serializers import (
 )
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.core.api.authentication import (
+    password_token_fingerprint,
+    matches_password_token_fingerprint,
+)
+
 
 User = get_user_model()
 
@@ -46,7 +51,6 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "password_confirm": "Passwords do not match."
             })
-
         return attrs
 
     def create(self, validated_data):
@@ -57,17 +61,19 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
         user = User(**validated_data)
         user.set_password(password)
         user.save()
-
         return user
 
 
 class BearillyTokenObtainPairSerializer(TokenObtainPairSerializer):
     """
-    BEARILLY JWT login serializer.
-
-    Uses one generic response for invalid credentials and
-    unverified student accounts.
+    Issues password-bound BEARILLY JWT tokens.
     """
+
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token["password_fingerprint"] = password_token_fingerprint(user)
+        return token
 
     def validate(self, attrs):
         try:
@@ -86,7 +92,7 @@ class BearillyTokenObtainPairSerializer(TokenObtainPairSerializer):
 
 class BearillyTokenRefreshSerializer(TokenRefreshSerializer):
     """
-    Prevents unverified student accounts from refreshing JWT sessions.
+    Rejects expired password-bound sessions and unverified students.
     """
 
     def validate(self, attrs):
@@ -95,9 +101,18 @@ class BearillyTokenRefreshSerializer(TokenRefreshSerializer):
 
         user = User.objects.filter(pk=user_id).first()
 
+        if user is None:
+            raise AuthenticationFailed("Invalid session. Please log in again.")
+
+        fingerprint = refresh.get("password_fingerprint")
+
+        if not matches_password_token_fingerprint(user, fingerprint):
+            raise AuthenticationFailed(
+                "Your session is no longer valid. Please log in again."
+            )
+
         if (
-            user
-            and user.role == User.Role.STUDENT
+            user.role == User.Role.STUDENT
             and not user.is_email_verified
         ):
             raise AuthenticationFailed(
@@ -196,6 +211,7 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         )
         from django.utils.encoding import force_str
         from django.utils.http import urlsafe_base64_decode
+        from django.contrib.auth.tokens import default_token_generator
 
         try:
             user_id = force_str(
@@ -215,8 +231,6 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
                 "token": "This password-reset link is invalid or expired."
             })
 
-        from django.contrib.auth.tokens import default_token_generator
-
         if not default_token_generator.check_token(
             user,
             attrs["token"],
@@ -234,4 +248,3 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
         attrs["user"] = user
         return attrs
-

@@ -1,3 +1,4 @@
+
 import secrets
 import string
 from decimal import Decimal
@@ -54,6 +55,20 @@ class CoreUserManager(UserManager):
 
 
 class User(AbstractUser):
+    groups = models.ManyToManyField(
+        "auth.Group",
+        blank=True,
+        related_name="legacy_core_user_set",
+        related_query_name="legacy_core_user",
+    )
+
+    user_permissions = models.ManyToManyField(
+        "auth.Permission",
+        blank=True,
+        related_name="legacy_core_user_set",
+        related_query_name="legacy_core_user",
+    )
+
     class Role(models.TextChoices):
         STUDENT = "student", "Student"
         ADMIN = "admin", "Admin"
@@ -372,7 +387,8 @@ class Notification(models.Model):
     recipient = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name="notifications",
+        related_name="core_notifications",
+        related_query_name="core_notification",
     )
     notification_type = models.CharField(max_length=32, choices=Type.choices)
     title = models.CharField(max_length=200)

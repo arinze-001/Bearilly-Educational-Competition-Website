@@ -1,6 +1,7 @@
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.urls import reverse
 
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
@@ -159,7 +160,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             return None
 
         request = self.context.get("request")
-        picture_url = obj.profile_picture.url
+        picture_url = reverse("account-profile-picture")
 
         if request:
             return request.build_absolute_uri(picture_url)

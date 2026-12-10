@@ -759,7 +759,7 @@ export default function TeacherManagement({ onBack }) {
         </div>
       )}
 
-      <div className="teacher-management-footer">
+      <div className="portal-page-actions">
         <button
           className="button button-outline"
           onClick={loadData}

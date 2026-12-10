@@ -6,6 +6,7 @@ from apps.accounts.api.views import (
     BearillyTokenRefreshView,
     PasswordResetConfirmView,
     PasswordResetRequestView,
+    ProfilePictureView,
     ResendVerificationEmailView,
     StudentEmailVerificationView,
     StudentRegistrationView,
@@ -53,5 +54,10 @@ urlpatterns = [
         "profile/",
         UserProfileView.as_view(),
         name="user-profile",
+    ),
+    path(
+        "profile/picture/",
+        ProfilePictureView.as_view(),
+        name="account-profile-picture",
     ),
 ]

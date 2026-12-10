@@ -1,11 +1,12 @@
 
 import logging
+import mimetypes
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.mail import send_mail
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.urls import reverse
 
 from rest_framework import generics, status
@@ -245,6 +246,24 @@ class BearillyTokenObtainPairView(TokenObtainPairView):
 
 class BearillyTokenRefreshView(TokenRefreshView):
     serializer_class = BearillyTokenRefreshSerializer
+
+
+class ProfilePictureView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        picture = request.user.profile_picture
+        if not picture:
+            raise Http404
+
+        content_type = mimetypes.guess_type(picture.name)[0]
+        response = FileResponse(
+            picture.open("rb"),
+            content_type=content_type or "application/octet-stream",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
 
 
 class UserProfileView(generics.RetrieveUpdateAPIView):

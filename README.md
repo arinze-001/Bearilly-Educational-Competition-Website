@@ -32,9 +32,13 @@ python manage.py seed_demo_data --allow-non-debug
 ```
 
 The seed command creates `demo-admin`, `demo-primary3`, and `demo-ss3`.
-It prints randomly generated passwords when it creates those accounts; save
-them because rerunning the command does not change or redisplay existing
-passwords. The admin site is at `http://127.0.0.1:8000/admin/`.
+Demo accounts are created in the active authentication system, and student
+accounts are marked email-verified for local sign-in. The command prints
+randomly generated passwords when it creates those accounts; save them because
+rerunning the command does not change or redisplay existing passwords. If you
+seeded demo accounts with an older version of the command, rerun it once to
+create login-enabled accounts with fresh passwords. The admin site is at
+`http://127.0.0.1:8000/admin/`.
 
 Gemini pitch evaluation is optional. The default model is
 `gemini-3.5-flash-lite`; add `GEMINI_API_KEY` to your private `.env` to enable

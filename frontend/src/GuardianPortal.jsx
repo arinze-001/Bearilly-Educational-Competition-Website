@@ -332,7 +332,7 @@ export default function GuardianPortal({ user, onBack }) {
         </div>
       )}
 
-      <div className="guardian-footer">
+      <div className="portal-page-actions">
         <button
           type="button"
           className="guardian-outline-button"

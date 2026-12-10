@@ -9,8 +9,17 @@ as final.
 ## Brand and shared UI
 
 - The site header and footer use the BEARILLY name and competition branding.
+- The public header keeps the theme switch and sign-in actions visible; the
+  hamburger navigation is reserved for signed-in accounts. The sticky header
+  hides while scrolling down and reappears while scrolling up.
+- The compact footer includes social icon links with `#` placeholder
+  destinations.
+- Page-specific actions use a shared action-row style; the branded site footer
+  is rendered once by the application shell on every route.
 - Shared `.button`, `.portal-card`, `.portal-status`, `.portal-form`, and
   `.portal-tabs` styles provide reusable controls and content surfaces.
+- Light and dark themes are persisted per browser and use separate surface,
+  text, and border colors to preserve readability.
 - `App.css` contains homepage and global shell styling. `Portal.css` contains
   dashboard, form, exam, table, and product-catalogue styling.
 - Responsive layouts use breakpoints at 900/600 px in `App.css` and
@@ -37,8 +46,10 @@ least one of the student's Stage 3 products must be approved.
 request, and reset-link confirmation screens. Registration requires first and
 last name, email, date of birth, school, class/category, favourite examination
 subject, parent/guardian name and phone, password confirmation, and parent
-consent. Parent email is optional. The API validates required fields and
-matching class/category.
+consent. Parent email is optional. Registration continues to a separate email
+verification screen with the resend option; the ordinary login form does not
+show verification controls. The API validates required fields and matching
+class/category.
 
 ### Student dashboard
 

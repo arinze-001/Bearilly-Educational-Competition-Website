@@ -149,6 +149,8 @@ function App() {
   }, [theme]);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
 
   const [user, setUser] = useState(null);
@@ -184,6 +186,28 @@ function App() {
   const [profileForm, setProfileForm] = useState(initialProfileForm);
 
   const [resendEmail, setResendEmail] = useState("");
+
+  useEffect(() => {
+    let previousScrollY = window.scrollY;
+
+    function updateHeader() {
+      const currentScrollY = window.scrollY;
+      setHeaderScrolled(currentScrollY > 12);
+
+      if (menuOpen || currentScrollY < 80) {
+        setHeaderVisible(true);
+      } else if (currentScrollY > previousScrollY + 4) {
+        setHeaderVisible(false);
+      } else if (currentScrollY < previousScrollY - 4) {
+        setHeaderVisible(true);
+      }
+
+      previousScrollY = currentScrollY;
+    }
+
+    window.addEventListener("scroll", updateHeader, { passive: true });
+    return () => window.removeEventListener("scroll", updateHeader);
+  }, [menuOpen]);
 
   function clearMessages() {
     setMessage("");
@@ -528,7 +552,7 @@ function App() {
             : "Your account has been created, but the verification email could not be sent. Please request another verification email.")
       );
 
-      setPage("login");
+      setPage("email-verification");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -854,7 +878,11 @@ function App() {
 
   return (
     <div className="bearilly-app" data-theme={theme}>
-      <header className="site-header">
+      <header
+        className={`site-header${headerVisible ? "" : " is-hidden"}${
+          headerScrolled ? " is-scrolled" : ""
+        }`}
+      >
         <a
           className="brand"
           href="#"
@@ -885,9 +913,17 @@ function App() {
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
             title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
           >
-            <span aria-hidden="true">
-              {theme === "dark" ? "Sun" : "Moon"}
-            </span>
+            <svg
+              className="theme-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              {theme === "dark" ? (
+                <path d="M12 3a7 7 0 1 0 9 9 9 9 0 1 1-9-9Z" />
+              ) : (
+                <path d="M12 3v2m0 14v2M5.64 5.64l1.42 1.42m9.88 9.88 1.42 1.42M3 12h2m14 0h2M5.64 18.36l1.42-1.42m9.88-9.88 1.42-1.42M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />
+              )}
+            </svg>
             <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
           </button>
 
@@ -919,17 +955,19 @@ function App() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="mobile-menu-button"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open navigation menu"
-          aria-expanded={menuOpen}
-        >
-          <span></span>
-          <span></span>
-          <span></span>
-        </button>
+        {user && (
+          <button
+            type="button"
+            className="mobile-menu-button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={menuOpen}
+          >
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+        )}
       </header>
 
       {menuOpen && (
@@ -1339,7 +1377,7 @@ function App() {
           </section>
         )}
 
-        {/* SHARED LOGIN AND EMAIL VERIFICATION */}
+        {/* SHARED LOGIN */}
 
         {page === "login" && (
           <section className="form-page login-page">
@@ -1411,42 +1449,54 @@ function App() {
               </p>
             </form>
 
-            <div className="auth-form compact-form verification-form">
-              <div className="form-intro">
-                <span className="eyebrow">EMAIL VERIFICATION</span>
-                <h2>Didn't receive your verification email?</h2>
-                <p>
-                  Enter the email address you used to register.
-                  If your student account is still unverified,
-                  we'll send you another verification link.
-                </p>
-              </div>
+          </section>
+        )}
 
-              <form onSubmit={handleResendVerification}>
-                <label>
-                  Registered Email Address
-                  <input
-                    type="email"
-                    required
-                    value={resendEmail}
-                    onChange={(event) =>
-                      setResendEmail(event.target.value)
-                    }
-                    placeholder="Enter your registered email"
-                  />
-                </label>
-
-                <button
-                  className="button button-outline button-large full-width"
-                  type="submit"
-                  disabled={resendLoading}
-                >
-                  {resendLoading
-                    ? "Sending Verification Email..."
-                    : "Resend Verification Email"}
-                </button>
-              </form>
+        {page === "email-verification" && (
+          <section className="form-page login-page">
+            <div className="form-intro">
+              <span className="eyebrow">EMAIL VERIFICATION</span>
+              <h1>Verify your email</h1>
+              <p>
+                Check your inbox for the verification link. If it did not
+                arrive, enter your registered email and we can send another.
+              </p>
             </div>
+
+            <form
+              className="auth-form compact-form"
+              onSubmit={handleResendVerification}
+            >
+              <label>
+                Registered Email Address
+                <input
+                  type="email"
+                  required
+                  value={resendEmail}
+                  onChange={(event) =>
+                    setResendEmail(event.target.value)
+                  }
+                  placeholder="Enter your registered email"
+                />
+              </label>
+
+              <button
+                className="button button-outline button-large full-width"
+                type="submit"
+                disabled={resendLoading}
+              >
+                {resendLoading
+                  ? "Sending Verification Email..."
+                  : "Resend Verification Email"}
+              </button>
+
+              <p className="form-switch">
+                Already verified?{" "}
+                <button type="button" onClick={() => navigate("login")}>
+                  Return to Sign In
+                </button>
+              </p>
+            </form>
           </section>
         )}
 
@@ -1904,7 +1954,7 @@ function App() {
               examinationAssignments={teacherExaminationAssignments}
             />
 
-            <div className="teacher-management-footer">
+            <div className="portal-page-actions">
               <button
                 className="button button-outline"
                 onClick={() =>
@@ -2502,19 +2552,16 @@ function App() {
 
       <footer className="site-footer">
         <div className="footer-brand">
-          <span className="brand-mark">B</span>
+          <span className="brand-mark" aria-hidden="true">B</span>
           <strong>BEARILLY</strong>
         </div>
-
-        <p>
-          Empowering students through knowledge, competition and
-          excellence.
-        </p>
-
-        <small>
-          © {new Date().getFullYear()} BEARILLY Educational Competition.
-          All rights reserved.
-        </small>
+        <nav className="footer-socials" aria-label="Social media">
+          <a href="#" aria-label="LinkedIn">in</a>
+          <a href="#" aria-label="X">𝕏</a>
+          <a href="#" aria-label="Instagram">◎</a>
+          <a href="#" aria-label="Facebook">f</a>
+        </nav>
+        <small>© {new Date().getFullYear()} BEARILLY Educational Competition</small>
       </footer>
     </div>
   );

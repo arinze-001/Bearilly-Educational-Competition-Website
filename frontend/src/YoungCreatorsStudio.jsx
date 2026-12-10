@@ -1649,20 +1649,16 @@ export default function YoungCreatorsStudio({ user, onBack }) {
           FOOTER
       ===================================== */}
 
-      <div className="creator-footer">
-        <p>
-          BEARILLY Young Creators Studio · Imagine. Create. Inspire.
-        </p>
-
-        {onBack && (
+      {onBack && (
+        <div className="portal-page-actions">
           <button
             className="creator-button outline"
             onClick={onBack}
           >
             Back to Dashboard
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

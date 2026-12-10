@@ -556,23 +556,6 @@
   text-decoration: underline;
 }
 
-/* FOOTER */
-.creator-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  margin-top: 38px;
-  padding-top: 20px;
-  border-top: 1px solid #E2E8F0;
-}
-
-.creator-footer p {
-  margin: 0;
-  color: #64748B;
-  font-size: 0.82rem;
-}
-
 /* TABLET */
 @media (max-width: 950px) {
   .creator-product-grid {
@@ -654,8 +637,4 @@
     width: 100%;
   }
 
-  .creator-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
 }

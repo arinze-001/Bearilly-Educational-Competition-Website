@@ -321,12 +321,6 @@
   overflow-wrap: anywhere;
 }
 
-.guardian-footer {
-  display: flex;
-  justify-content: flex-start;
-  margin-top: 32px;
-}
-
 @media (max-width: 850px) {
   .guardian-student-grid {
     grid-template-columns: 1fr;

@@ -204,13 +204,6 @@ export default function PublicHome({ onNavigate }) {
           </p>
           <a href="mailto:debrightyz@gmail.com">debrightyz@gmail.com</a>
         </div>
-        <div className="portal-socials" aria-label="Social media placeholders">
-          <span title="LinkedIn">in</span>
-          <span title="X">𝕏</span>
-          <span title="Instagram">◎</span>
-          <span title="Facebook">f</span>
-          <small>Social links coming soon</small>
-        </div>
       </section>
     </>
   );

@@ -1887,18 +1887,6 @@ input:focus-visible {
     transform: translateX(0);
   }
 }
-/* KEEP BEARILLY HAMBURGER VISIBLE ON ALL SCREEN SIZES */
-.mobile-menu-button {
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  visibility: visible !important;
-  opacity: 1 !important;
-  position: relative;
-  z-index: 1100;
-  cursor: pointer;
-}
-
 /* =========================================
    BEARILLY HEADER ALIGNMENT
 ========================================= */
@@ -1993,6 +1981,329 @@ input:focus-visible {
   font-size: 21px;
   width: 26px;
   margin-right: 8px;
+}
+
+/* =========================================
+   REFINED THEME, HEADER, AND FOOTER
+========================================= */
+
+.bearilly-app {
+  --navy: #0b1f3a;
+  --navy-light: #15365d;
+  --gold: #d4ad54;
+  --gold-light: #f5e9c9;
+  --white: #ffffff;
+  --light: #f5f7fb;
+  --text: #26364d;
+  --muted: #758197;
+  --border: #e5eaf1;
+  --success: #16794b;
+  --danger: #bd3434;
+  --shadow: 0 16px 45px rgba(11, 31, 58, 0.09);
+  background: var(--white);
+  color: var(--text);
+}
+
+.bearilly-app[data-theme="dark"] {
+  --navy: #e5edf8;
+  --navy-light: #314967;
+  --gold: #e2bd69;
+  --gold-light: #453a25;
+  --white: #111d2d;
+  --light: #1b2b40;
+  --text: #e0e8f3;
+  --muted: #a5b2c5;
+  --border: #34445a;
+  --success: #6bd6a0;
+  --danger: #ff9292;
+  --shadow: 0 16px 45px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+  background: #101b2b;
+  color: var(--text);
+}
+
+.bearilly-app[data-theme="dark"] .site-header {
+  background: color-mix(in srgb, #142238 84%, transparent);
+  border-bottom-color: #34445a;
+}
+
+.site-header {
+  transition:
+    transform 0.24s ease,
+    opacity 0.24s ease,
+    background-color 0.24s ease,
+    border-color 0.24s ease;
+}
+
+.site-header.is-scrolled {
+  background: color-mix(in srgb, var(--white) 82%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+.site-header.is-hidden {
+  transform: translateY(-105%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.bearilly-app[data-theme="dark"] .site-header.is-scrolled {
+  background: color-mix(in srgb, #142238 82%, transparent);
+}
+
+.theme-toggle {
+  border-color: var(--border);
+  background: var(--white);
+  color: var(--navy);
+}
+
+.theme-icon {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.bearilly-app[data-theme="dark"] .theme-toggle,
+.bearilly-app[data-theme="dark"] .button-outline,
+.bearilly-app[data-theme="dark"] .mobile-menu-button {
+  border-color: #52647d;
+  background: #263b55;
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .brand-mark {
+  background: #e5edf8;
+  color: #0b1f3a;
+}
+
+.bearilly-app[data-theme="dark"] .button-primary {
+  background: #d4ad54;
+  color: #0b1f3a;
+}
+
+.bearilly-app[data-theme="dark"] .button-primary:hover {
+  background: #e2bd69;
+}
+
+.bearilly-app[data-theme="dark"] .cta-section {
+  background: #142238;
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .cta-section p {
+  color: #b6c2d2;
+}
+
+.bearilly-app[data-theme="dark"] .stage-list li.active {
+  background: #19283d;
+}
+
+.bearilly-app[data-theme="dark"] .stage-list li.active .stage-number,
+.bearilly-app[data-theme="dark"] .stage-list li.complete .stage-number,
+.bearilly-app[data-theme="dark"] .exam-answer-options button.selected strong {
+  background: #d4ad54;
+  color: #0b1f3a;
+}
+
+.bearilly-app[data-theme="dark"] .portal-tabs button.active {
+  background: #314967;
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .bearilly-purpose {
+  background: #19283d;
+  border-color: #34445a;
+}
+
+.bearilly-app[data-theme="dark"] .bearilly-purpose-pillar,
+.bearilly-app[data-theme="dark"] .bearilly-objective-card {
+  background: #142238;
+  border-color: #34445a;
+}
+
+.bearilly-app[data-theme="dark"] .bearilly-purpose-pillar.expanded {
+  background: #1b2b40;
+}
+
+.bearilly-app[data-theme="dark"] .bearilly-purpose-heading h2,
+.bearilly-app[data-theme="dark"] .bearilly-objectives-heading h3,
+.bearilly-app[data-theme="dark"] .bearilly-purpose-toggle h3,
+.bearilly-app[data-theme="dark"] .bearilly-objective-card h4 {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .bearilly-purpose-heading p,
+.bearilly-app[data-theme="dark"] .bearilly-objectives-heading p,
+.bearilly-app[data-theme="dark"] .bearilly-purpose-details p,
+.bearilly-app[data-theme="dark"] .bearilly-objective-card p {
+  color: #b6c2d2;
+}
+
+.bearilly-app[data-theme="dark"] .bearilly-toggle-hint {
+  color: #d5deeb;
+}
+
+.bearilly-app[data-theme="dark"] .bearilly-purpose-details p {
+  border-top-color: #34445a;
+}
+
+.mobile-menu-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+}
+
+.mobile-menu-button span {
+  background: var(--navy);
+}
+
+.bearilly-app[data-theme="dark"] .mobile-menu-button span {
+  background: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .portal-home-section,
+.bearilly-app[data-theme="dark"] .portal-faq,
+.bearilly-app[data-theme="dark"] .portal-eligibility,
+.bearilly-app[data-theme="dark"] .portal-contact,
+.bearilly-app[data-theme="dark"] .portal-page,
+.bearilly-app[data-theme="dark"] .form-page,
+.bearilly-app[data-theme="dark"] .dashboard-page {
+  background: #101b2b;
+  color: var(--text);
+}
+
+.bearilly-app[data-theme="dark"] .portal-card,
+.bearilly-app[data-theme="dark"] .portal-faq-list details,
+.bearilly-app[data-theme="dark"] .competition-id,
+.bearilly-app[data-theme="dark"] .portal-tabs {
+  background: #19283d;
+  border-color: #34445a;
+  color: var(--text);
+}
+
+.bearilly-app[data-theme="dark"] .portal-card p,
+.bearilly-app[data-theme="dark"] .portal-section-heading p,
+.bearilly-app[data-theme="dark"] .portal-page-heading p,
+.bearilly-app[data-theme="dark"] .portal-faq-list p,
+.bearilly-app[data-theme="dark"] .portal-contact p,
+.bearilly-app[data-theme="dark"] .portal-muted {
+  color: #b6c2d2;
+}
+
+.bearilly-app[data-theme="dark"] .portal-faq-list summary,
+.bearilly-app[data-theme="dark"] .portal-contact a,
+.bearilly-app[data-theme="dark"] .portal-page-heading h1,
+.bearilly-app[data-theme="dark"] .portal-section-heading h2,
+.bearilly-app[data-theme="dark"] .portal-card h2,
+.bearilly-app[data-theme="dark"] .portal-card h3 {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .portal-socials a,
+.bearilly-app[data-theme="dark"] .portal-tabs button {
+  color: #e5edf8;
+}
+
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 7%;
+  text-align: left;
+}
+
+.footer-brand {
+  justify-content: flex-start;
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+
+.footer-brand .brand-mark {
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+  font-size: 19px;
+}
+
+.footer-socials {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer-socials a {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(197, 208, 223, 0.28);
+  border-radius: 50%;
+  color: #e5edf8;
+  font-size: 14px;
+  font-weight: 800;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.footer-socials a:hover {
+  border-color: var(--gold);
+  background: rgba(212, 173, 84, 0.16);
+}
+
+.site-footer small {
+  text-align: right;
+}
+
+.portal-page-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 900px) {
+  .header-actions .theme-toggle {
+    display: inline-flex;
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    padding: 0;
+  }
+
+  .header-actions .theme-toggle > span {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .site-footer {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px 18px;
+    padding: 18px 5%;
+  }
+
+  .site-footer small {
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .portal-page-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .portal-page-actions > button {
+    width: 100%;
+  }
 }
 
 /* =========================================

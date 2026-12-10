@@ -2,6 +2,7 @@ import secrets
 import string
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
@@ -10,9 +11,11 @@ from apps.core.models import (
     Exam,
     Prize,
     Question,
-    StudentClass,
-    User,
 )
+from apps.students.models import StudentProfile
+
+
+User = get_user_model()
 
 
 def demo_password():
@@ -47,6 +50,7 @@ class Command(BaseCommand):
                     role=User.Role.ADMIN,
                     is_staff=True,
                     is_superuser=True,
+                    is_email_verified=True,
                 ),
             ),
             (
@@ -55,10 +59,7 @@ class Command(BaseCommand):
                     username="demo-primary3",
                     email="demo-primary3@example.test",
                     role=User.Role.STUDENT,
-                    student_class=StudentClass.PRIMARY_3,
-                    academic_category=AcademicCategory.PRIMARY,
-                    school_name="Bearilly Demo Primary School",
-                    parent_consent=True,
+                    is_email_verified=True,
                 ),
             ),
             (
@@ -67,13 +68,44 @@ class Command(BaseCommand):
                     username="demo-ss3",
                     email="demo-ss3@example.test",
                     role=User.Role.STUDENT,
-                    student_class=StudentClass.SS_3,
-                    academic_category=AcademicCategory.SENIOR_SECONDARY,
-                    school_name="Bearilly Demo Secondary School",
-                    parent_consent=True,
+                    is_email_verified=True,
                 ),
             ),
         ]
+        profiles = (
+            (
+                seeded_users[1][1],
+                "BEC-DEMO-PRIMARY3",
+                "Bearilly Demo Primary School",
+                "Primary 3",
+                StudentProfile.CompetitionCategory.PRIMARY_JUNIOR,
+            ),
+            (
+                seeded_users[2][1],
+                "BEC-DEMO-SS3",
+                "Bearilly Demo Secondary School",
+                "SS3",
+                StudentProfile.CompetitionCategory.SENIOR_SECONDARY,
+            ),
+        )
+        for (
+            user,
+            registration_number,
+            school_name,
+            class_level,
+            category,
+        ) in profiles:
+            StudentProfile.objects.update_or_create(
+                user=user,
+                defaults={
+                    "registration_number": registration_number,
+                    "school_name": school_name,
+                    "class_level": class_level,
+                    "competition_category": category,
+                    "is_approved": True,
+                },
+            )
+
         credentials = [
             (label, user.username, password)
             for label, user, created, password in seeded_users
@@ -175,6 +207,7 @@ class Command(BaseCommand):
             for field, value in {
                 "email": email,
                 "role": role,
+                "is_active": True,
                 **extra_fields,
             }.items():
                 if getattr(user, field) != value:

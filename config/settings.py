@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.administration.apps.AdministrationConfig",
     "apps.finale.apps.FinaleConfig",
     "apps.common.apps.CommonConfig",
+    "apps.certificates.apps.CertificatesConfig",
 
     # AI Integration and Automation
     "apps.integrations.apps.IntegrationsConfig",

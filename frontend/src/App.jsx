@@ -12,6 +12,8 @@ import YoungCreatorsStudio from "./YoungCreatorsStudio";
 import PrizeCentre from "./PrizeCentre";
 import PaymentReturn from "./PaymentReturn";
 import AdminVideoAssessment from "./AdminVideoAssessment";
+import AdminCertificates from "./AdminCertificates";
+import StudentCertificates from "./StudentCertificates";
 import AdminExaminations from "./AdminExaminations";
 import BearillyPurpose from "./BearillyPurpose";
 import PasswordRecovery from "./PasswordRecovery";
@@ -382,6 +384,7 @@ function App() {
             "teacher-management",
             "admin-video-assessment",
             "admin-examinations",
+            "certificates-admin",
             "young-creators",
           ];
         } else if (isTeacher(account)) {
@@ -1780,7 +1783,20 @@ function App() {
                   Manage Student Registrations →
                 </a>
               </article>
-            </div>
+              <article className="dashboard-card">
+                <div className="feature-icon">🏆</div>
+                <h3>Certificates &amp; Awards</h3>
+                <p>
+                  Review student certificate applications, approve awards,
+                  generate certificate PDFs and manage certificate decisions.
+                </p>
+                <button
+                  className="text-button"
+                  onClick={() => navigate("certificates-admin")}
+                >
+                  Open Certificate Management →
+                </button>
+              </article>            </div>
           </section>
         )}
 
@@ -1814,6 +1830,10 @@ function App() {
 
         {page === "admin-video-assessment" &&
           isAdministrator(user) && <AdminVideoAssessment onBack={() => navigate("admin-dashboard")} />}
+
+        {page === "certificates-admin" && isAdministrator(user) && (
+          <AdminCertificates onBack={() => navigate("admin-dashboard")} />
+        )}
 
         {/* TEACHER DASHBOARD */}
 

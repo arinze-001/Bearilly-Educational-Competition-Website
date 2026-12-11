@@ -218,6 +218,18 @@ class Winner(models.Model):
 
 
 class Certificate(models.Model):
+    class CertificateType(models.TextChoices):
+        COMPLETION = "COMPLETION", "Certificate of Completion"
+        OUTSTANDING_ACHIEVEMENT = (
+            "OUTSTANDING_ACHIEVEMENT",
+            "Certificate of Outstanding Achievement",
+        )
+
+    class ApprovalStatus(models.TextChoices):
+        PENDING = "PENDING", "Pending Approval"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
     reference = models.UUIDField(
         default=uuid.uuid4,
         unique=True,
@@ -228,7 +240,48 @@ class Certificate(models.Model):
         Winner,
         on_delete=models.CASCADE,
         related_name="certificate",
+        null=True,
+        blank=True,
     )
+
+    student = models.ForeignKey(
+        "students.StudentProfile",
+        on_delete=models.PROTECT,
+        related_name="certificates",
+        null=True,
+        blank=True,
+    )
+
+    examination_result = models.OneToOneField(
+        "results.ExaminationResult",
+        on_delete=models.PROTECT,
+        related_name="completion_certificate",
+        null=True,
+        blank=True,
+    )
+
+    certificate_type = models.CharField(
+        max_length=30,
+        choices=CertificateType.choices,
+        default=CertificateType.OUTSTANDING_ACHIEVEMENT,
+    )
+
+    approval_status = models.CharField(
+        max_length=20,
+        choices=ApprovalStatus.choices,
+        default=ApprovalStatus.APPROVED,
+    )
+
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="approved_bearilly_certificates",
+        null=True,
+        blank=True,
+    )
+
+    approved_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True)
 
     certificate_number = models.CharField(
         max_length=100,

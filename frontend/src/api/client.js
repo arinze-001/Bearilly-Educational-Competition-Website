@@ -1022,3 +1022,83 @@ export async function runAIVideoAssessment(submissionId) {
     }
   );
 }
+
+/* =========================================
+   BEARILLY CERTIFICATES
+========================================= */
+
+export async function getAdminCertificates(filters = {}) {
+  const query = new URLSearchParams(filters).toString();
+
+  return apiRequest(
+    `/certificates/${query ? `?${query}` : ""}`
+  );
+}
+
+export async function approveCertificate(certificateId) {
+  return apiRequest(`/certificates/${certificateId}/approve/`, {
+    method: "POST",
+  });
+}
+
+export async function rejectCertificate(certificateId, reason) {
+  return apiRequest(`/certificates/${certificateId}/reject/`, {
+    method: "POST",
+    body: { reason },
+  });
+}
+
+export async function getMyCertificates() {
+  return apiRequest("/certificates/my/");
+}
+
+export async function verifyCertificate(reference) {
+  return apiRequest(`/certificates/verify/${reference}/`, {
+    auth: false,
+  });
+}
+
+export async function downloadMyCertificate(certificateId) {
+  async function sendRequest(token) {
+    const headers = {};
+
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    return fetch(
+      `${API_BASE_URL}/certificates/my/${certificateId}/download/`,
+      { method: "GET", headers }
+    );
+  }
+
+  let token = getAccessToken();
+  let response = await sendRequest(token);
+
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    response = await sendRequest(token);
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(
+      extractError(data) || "Certificate download failed."
+    );
+  }
+
+  return response.blob();
+}
+
+export async function getEligibleCertificateResults() {
+  return apiRequest("/certificates/eligible-results/");
+}
+
+export async function createCompletionCertificate(examinationResultId) {
+  return apiRequest("/certificates/create/", {
+    method: "POST",
+    body: {
+      examination_result_id: examinationResultId,
+    },
+  });
+}

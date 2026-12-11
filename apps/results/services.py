@@ -1,5 +1,6 @@
 
 from decimal import Decimal
+
 from django.db import transaction
 from django.utils import timezone
 
@@ -11,6 +12,10 @@ from apps.results.models import (
 from apps.examinations.models import (
     ExaminationAttempt,
     StudentAnswer,
+)
+
+from apps.certificates.services import (
+    create_completion_certificate_application,
 )
 
 
@@ -105,22 +110,24 @@ def generate_examination_result(attempt, performed_by=None):
             ExaminationResult.QualificationStatus.FAILED
         )
 
-    result, created = ExaminationResult.objects.select_for_update().get_or_create(
-        attempt=attempt,
-        defaults={
-            "student": attempt.student,
-            "competition": category.competition,
-            "category": category,
-            "total_questions": total_questions,
-            "correct_answers": correct_answers,
-            "incorrect_answers": incorrect_answers,
-            "unanswered_questions": unanswered_questions,
-            "total_marks": total_marks,
-            "marks_obtained": marks_obtained,
-            "percentage": percentage,
-            "qualification_status": qualification_status,
-            "graded_at": timezone.now(),
-        },
+    result, created = (
+        ExaminationResult.objects.select_for_update().get_or_create(
+            attempt=attempt,
+            defaults={
+                "student": attempt.student,
+                "competition": category.competition,
+                "category": category,
+                "total_questions": total_questions,
+                "correct_answers": correct_answers,
+                "incorrect_answers": incorrect_answers,
+                "unanswered_questions": unanswered_questions,
+                "total_marks": total_marks,
+                "marks_obtained": marks_obtained,
+                "percentage": percentage,
+                "qualification_status": qualification_status,
+                "graded_at": timezone.now(),
+            },
+        )
     )
 
     if created:
@@ -133,6 +140,7 @@ def generate_examination_result(attempt, performed_by=None):
             notes="Examination result generated automatically.",
         )
 
+        create_completion_certificate_application(result)
         return result
 
     previous_value = result_snapshot(result)
@@ -164,4 +172,5 @@ def generate_examination_result(attempt, performed_by=None):
             notes="Examination result recalculated.",
         )
 
+    create_completion_certificate_application(result)
     return result

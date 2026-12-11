@@ -23,16 +23,13 @@ class FinalistAdmin(admin.ModelAdmin):
         "confirmed_at",
         "created_at",
     )
-
     list_filter = ("status", "competition", "category")
-
     search_fields = (
         "finalist_number",
         "student__registration_number",
         "student__user__username",
         "competition__name",
     )
-
     readonly_fields = ("created_at",)
 
 
@@ -45,9 +42,7 @@ class JudgingCriterionAdmin(admin.ModelAdmin):
         "weight_percentage",
         "is_active",
     )
-
     list_filter = ("competition", "is_active")
-
     search_fields = ("name", "description")
 
 
@@ -59,15 +54,12 @@ class JudgeAssignmentAdmin(admin.ModelAdmin):
         "assigned_at",
         "is_active",
     )
-
     list_filter = ("is_active", "assigned_at")
-
     search_fields = (
         "judge__username",
         "finalist__finalist_number",
         "finalist__student__registration_number",
     )
-
     readonly_fields = ("assigned_at",)
 
 
@@ -79,15 +71,12 @@ class JudgingScoreAdmin(admin.ModelAdmin):
         "score",
         "submitted_at",
     )
-
     list_filter = ("criterion", "submitted_at")
-
     search_fields = (
         "assignment__judge__username",
         "assignment__finalist__finalist_number",
         "criterion__name",
     )
-
     readonly_fields = ("submitted_at",)
 
 
@@ -99,16 +88,12 @@ class FinalRankingAdmin(admin.ModelAdmin):
         "total_score",
         "calculated_at",
     )
-
     list_filter = ("rank",)
-
     search_fields = (
         "finalist__finalist_number",
         "finalist__student__registration_number",
     )
-
     readonly_fields = ("calculated_at",)
-
     ordering = ("rank",)
 
 
@@ -122,15 +107,12 @@ class WinnerAdmin(admin.ModelAdmin):
         "announced_at",
         "created_at",
     )
-
     list_filter = ("competition", "award_type")
-
     search_fields = (
         "finalist__finalist_number",
         "finalist__student__registration_number",
         "award_title",
     )
-
     readonly_fields = ("created_at",)
 
 
@@ -138,18 +120,60 @@ class WinnerAdmin(admin.ModelAdmin):
 class CertificateAdmin(admin.ModelAdmin):
     list_display = (
         "certificate_number",
+        "certificate_type",
+        "student",
         "winner",
-        "reference",
+        "approval_status",
         "issued_at",
         "is_valid",
     )
 
-    list_filter = ("is_valid", "issued_at")
+    list_filter = (
+        "certificate_type",
+        "approval_status",
+        "is_valid",
+        "issued_at",
+    )
 
     search_fields = (
         "certificate_number",
+        "student__registration_number",
+        "student__user__username",
         "winner__award_title",
         "winner__finalist__finalist_number",
     )
 
-    readonly_fields = ("reference",)
+    readonly_fields = (
+        "reference",
+        "approved_at",
+        "issued_at",
+        "file",
+    )
+
+    fieldsets = (
+        ("Certificate Information", {
+            "fields": (
+                "reference",
+                "certificate_number",
+                "certificate_type",
+                "student",
+                "winner",
+                "examination_result",
+            )
+        }),
+        ("Approval", {
+            "fields": (
+                "approval_status",
+                "approved_by",
+                "approved_at",
+                "rejection_reason",
+            )
+        }),
+        ("Issuance", {
+            "fields": (
+                "file",
+                "issued_at",
+                "is_valid",
+            )
+        }),
+    )

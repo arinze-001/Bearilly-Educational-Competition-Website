@@ -1,3 +1,4 @@
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
@@ -44,8 +45,14 @@ urlpatterns = [
     # Finale, Judging, Rankings and Winners
     path("api/v1/finale/", include("apps.finale.api.urls")),
 
+    # Awards and Certificates
+    path("api/v1/certificates/", include("apps.certificates.urls")),
+
     # AI Integration and Automation
     path("api/v1/integrations/", include("apps.integrations.api.urls")),
+
+    # Administration API
+    path("api/v1/admin/", include("apps.core.api.admin_urls")),
 
     # Notifications and Common Services
     path("api/v1/", include("apps.common.api.urls")),
@@ -58,3 +65,4 @@ if settings.DEBUG:
         settings.MEDIA_URL,
         document_root=settings.MEDIA_ROOT,
     )
+

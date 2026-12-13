@@ -1228,6 +1228,26 @@ function App() {
                     projects.
                   </p>
                 </article>
+  
+                <article className="feature-card">
+             <div className="feature-icon">🤝</div>
+            <h3>Collaboration &amp; Teamwork</h3>
+           <p>
+        Learn together, exchange ideas, work with others
+        and develop communication and teamwork skills.
+      </p>
+     </article>
+
+      <article className="feature-card">
+     <div className="feature-icon">🚀</div>
+     <h3>Innovation &amp; Discovery</h3>
+     <p>
+    Explore new ideas, solve problems, discover
+    opportunities and turn curiosity into meaningful
+    achievements.
+    </p>
+   </article> 
+
               </div>
             </section>
 

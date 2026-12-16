@@ -1,6 +1,18 @@
 
+import secrets
+import string
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
+
+
+def new_competition_id():
+    suffix = "".join(
+        secrets.choice(string.ascii_uppercase + string.digits)
+        for _ in range(4)
+    )
+    return f"BEC-{timezone.localdate().year}-{suffix}"
 
 
 class User(AbstractUser):
@@ -30,17 +42,19 @@ class User(AbstractUser):
         STAFF = "STAFF", "Staff"
         GUARDIAN = "GUARDIAN", "Guardian"
 
+    class CompetitionStage(models.IntegerChoices):
+        STAGE_1 = 1, "Stage 1"
+        STAGE_2 = 2, "Stage 2"
+        STAGE_3 = 3, "Stage 3"
+        STAGE_4 = 4, "Stage 4"
+
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
         default=Role.STUDENT,
     )
 
-    phone_number = models.CharField(
-        max_length=20,
-        blank=True,
-    )
-
+    phone_number = models.CharField(max_length=20, blank=True)
     email = models.EmailField(unique=True)
 
     profile_picture = models.ImageField(
@@ -51,8 +65,40 @@ class User(AbstractUser):
 
     is_email_verified = models.BooleanField(default=False)
 
+    competition_id = models.CharField(
+        max_length=13,
+        unique=True,
+        editable=False,
+        null=True,
+        blank=True,
+    )
+
+    current_stage = models.PositiveSmallIntegerField(
+        choices=CompetitionStage.choices,
+        default=CompetitionStage.STAGE_1,
+    )
+
+    qualified_for_finale = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if not self.competition_id:
+            for _ in range(20):
+                candidate = new_competition_id()
+
+                if not type(self).objects.filter(
+                    competition_id=candidate
+                ).exists():
+                    self.competition_id = candidate
+                    break
+            else:
+                raise RuntimeError(
+                    "Unable to generate a unique competition ID."
+                )
+
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.username} ({self.role})"

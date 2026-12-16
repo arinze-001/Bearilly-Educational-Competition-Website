@@ -124,6 +124,7 @@ class BearillyTokenRefreshSerializer(TokenRefreshSerializer):
         return super().validate(attrs)
 
 
+
 class UserProfileSerializer(serializers.ModelSerializer):
     profile_picture = serializers.ImageField(
         required=False,
@@ -142,6 +143,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "last_name",
             "phone_number",
             "role",
+            "competition_id",
+            "current_stage",
+            "qualified_for_finale",
             "profile_picture",
             "profile_picture_url",
             "is_email_verified",
@@ -151,6 +155,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "role",
+            "competition_id",
+            "current_stage",
+            "qualified_for_finale",
             "profile_picture_url",
             "is_email_verified",
         )
@@ -188,7 +195,6 @@ class UserProfileSerializer(serializers.ModelSerializer):
             )
 
         return image
-
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()

@@ -2393,3 +2393,1241 @@ input:focus-visible {
     font-size: 9px;
   }
 }
+
+
+/* =========================================
+   BEARILLY STUDENT LEARNING COMMAND CENTRE
+========================================= */
+
+.student-command-centre {
+  display: grid;
+  gap: 22px;
+  margin: 24px 0;
+}
+
+.student-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.student-overview-card {
+  position: relative;
+  overflow: hidden;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--card-bg, #ffffff);
+  box-shadow: 0 8px 24px rgba(20, 35, 60, 0.06);
+}
+
+.student-overview-card .overview-label {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--muted, #64748b);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.student-overview-card .overview-value {
+  display: block;
+  color: var(--text, #172033);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.student-overview-card .overview-description {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted, #64748b);
+  font-size: 12px;
+}
+
+.student-next-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-left: 5px solid #c49a42;
+  border-radius: 18px;
+  background: var(--card-bg, #ffffff);
+  box-shadow: 0 8px 24px rgba(20, 35, 60, 0.06);
+}
+
+.student-next-action h2 {
+  margin: 0 0 8px;
+  color: var(--text, #172033);
+}
+
+.student-next-action p {
+  margin: 0;
+  color: var(--muted, #64748b);
+  line-height: 1.6;
+}
+
+.student-next-action button {
+  flex-shrink: 0;
+}
+
+.student-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.student-progress-heading h2 {
+  margin: 0;
+}
+
+.student-overview-card,
+.student-next-action,
+.student-command-centre {
+  min-width: 0;
+}
+
+.bearilly-app[data-theme="dark"] .student-overview-card,
+.bearilly-app[data-theme="dark"] .student-next-action {
+  background: #19283d;
+  border-color: #34445a;
+}
+
+.bearilly-app[data-theme="dark"] .student-overview-card .overview-value,
+.bearilly-app[data-theme="dark"] .student-next-action h2 {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .student-overview-card .overview-label,
+.bearilly-app[data-theme="dark"] .student-overview-card .overview-description,
+.bearilly-app[data-theme="dark"] .student-next-action p {
+  color: #b6c2d2;
+}
+
+@media (max-width: 900px) {
+  .student-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .student-overview-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .student-overview-card {
+    padding: 16px;
+  }
+
+  .student-overview-card .overview-value {
+    font-size: 25px;
+  }
+
+  .student-next-action {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px;
+  }
+
+  .student-next-action button {
+    width: 100%;
+  }
+}
+
+
+/* =========================================
+   BEARILLY STUDENT ACCOUNT — REFINED LAYOUT
+========================================= */
+
+.student-account-section {
+  width: min(100% - 48px, 1392px);
+  margin: 10px auto 48px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card-bg, #fff);
+  box-shadow: 0 8px 24px rgba(20, 35, 60, 0.05);
+}
+
+.student-account-section .dashboard-heading {
+  margin-bottom: 24px;
+}
+
+.student-account-section .dashboard-heading h2 {
+  margin: 8px 0;
+}
+
+.student-account-section .dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.student-account-section .dashboard-card {
+  min-width: 0;
+  height: 100%;
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card-bg, #fff);
+  box-shadow: 0 5px 16px rgba(20, 35, 60, 0.04);
+}
+
+.student-account-section .dashboard-card h3 {
+  margin: 12px 0;
+}
+
+.student-account-section .dashboard-card p {
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+
+.bearilly-app[data-theme="dark"] .student-account-section,
+.bearilly-app[data-theme="dark"] .student-account-section .dashboard-card {
+  background: #19283d;
+  border-color: #34445a;
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .student-account-section h2,
+.bearilly-app[data-theme="dark"] .student-account-section h3 {
+  color: #e5edf8;
+}
+
+@media (max-width: 600px) {
+  .student-account-section {
+    width: calc(100% - 24px);
+    margin: 4px auto 28px;
+    padding: 18px;
+  }
+
+  .student-account-section .dashboard-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .student-account-section .dashboard-card {
+    padding: 18px;
+  }
+}
+
+/* =========================================
+   BEARILLY STUDENT DASHBOARD REDESIGN
+========================================= */
+
+.bearilly-app .portal-page {
+  width: min(100% - 48px, 1392px);
+  margin: 30px auto 50px;
+  color: var(--navy);
+}
+
+.bearilly-app .portal-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 26px 30px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: 0 8px 28px rgba(11, 31, 58, 0.06);
+}
+
+.bearilly-app .portal-heading-main {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-width: 0;
+}
+
+.bearilly-app .portal-heading-mascot {
+  width: 116px;
+  height: 116px;
+  flex: 0 0 116px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #f4ead5;
+}
+
+.bearilly-app .portal-heading-mascot svg {
+  width: 100%;
+  height: 100%;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+.bearilly-app .portal-heading-copy {
+  min-width: 0;
+}
+
+.bearilly-app .portal-heading-copy h1 {
+  margin: 8px 0;
+  color: var(--navy);
+  font-size: clamp(25px, 3vw, 36px);
+  line-height: 1.2;
+}
+
+.bearilly-app .portal-heading-copy p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.bearilly-app .portal-page .competition-id {
+  min-width: 190px;
+  padding: 17px 20px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: #f8f6f0;
+}
+
+.bearilly-app .student-command-centre {
+  margin-bottom: 24px;
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--white);
+  box-shadow: 0 6px 22px rgba(11, 31, 58, 0.04);
+}
+
+.bearilly-app .student-progress-heading {
+  margin-bottom: 20px;
+}
+
+.bearilly-app .student-progress-heading h2 {
+  margin: 7px 0 0;
+  color: var(--navy);
+}
+
+.bearilly-app .student-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.bearilly-app .student-overview-grid > * {
+  min-width: 0;
+}
+
+.bearilly-app .student-next-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 22px;
+  padding: 21px;
+  border: 1px solid #e8d7ad;
+  border-radius: 16px;
+  background: #fbf7ed;
+}
+
+.bearilly-app .student-next-action h2 {
+  margin: 7px 0;
+}
+
+.bearilly-app .student-next-action p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.bearilly-app .stage-tracker {
+  margin-bottom: 22px;
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--white);
+  box-shadow: 0 6px 22px rgba(11, 31, 58, 0.04);
+}
+
+.bearilly-app .stage-tracker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.bearilly-app .stage-tracker-heading h2 {
+  margin: 0 0 7px;
+  color: var(--navy);
+}
+
+.bearilly-app .stage-tracker-heading p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.bearilly-app .stage-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bearilly-app .stage-list li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 145px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: #f8f9fb;
+}
+
+.bearilly-app .stage-list li.active {
+  border: 2px solid #c9a84c;
+  background: #fbf7ed;
+}
+
+.bearilly-app .stage-list li.complete {
+  border-color: #8ab89b;
+  background: #f0f8f2;
+}
+
+.bearilly-app .stage-list li.locked {
+  opacity: 0.72;
+}
+
+.bearilly-app .stage-number {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #e7eaf0;
+  color: var(--navy);
+  font-weight: 800;
+}
+
+.bearilly-app .stage-list li.active .stage-number,
+.bearilly-app .stage-list li.complete .stage-number {
+  background: #c9a84c;
+  color: #10233d;
+}
+
+.bearilly-app .stage-list li strong {
+  color: var(--navy);
+}
+
+.bearilly-app .stage-list li small {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.bearilly-app .finale-status-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 22px;
+  padding: 26px;
+  border: 1px solid #d9bd79;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #fffaf0, #f8f0dc);
+}
+
+.bearilly-app .finale-status-card h2 {
+  margin: 8px 0;
+  color: var(--navy);
+}
+
+.bearilly-app .finale-status-card p {
+  max-width: 760px;
+  margin: 0;
+  color: #596579;
+  line-height: 1.65;
+}
+
+.bearilly-app .finale-status-card .portal-status {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-radius: 30px;
+  background: #e8eaf0;
+  color: #34445a;
+  font-weight: 700;
+}
+
+.bearilly-app .finale-status-card .portal-status.complete {
+  background: #d9efdf;
+  color: #176337;
+}
+
+.bearilly-app .portal-card-grid.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.bearilly-app .portal-card-grid .dashboard-section {
+  min-width: 0;
+  min-height: 210px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--white);
+  box-shadow: 0 5px 18px rgba(11, 31, 58, 0.045);
+}
+
+.bearilly-app .portal-card-grid .dashboard-section h2 {
+  margin: 0 0 17px;
+  color: var(--navy);
+  font-size: 20px;
+}
+
+.bearilly-app .portal-card-grid .dashboard-section p {
+  line-height: 1.65;
+}
+
+.bearilly-app .portal-card-grid .dashboard-notifications {
+  grid-column: 1 / -1;
+  min-height: 0;
+}
+
+.bearilly-app .portal-notifications {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bearilly-app .portal-notifications li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f8f9fb;
+}
+
+.bearilly-app .portal-notifications li.unread {
+  border-left: 4px solid #c9a84c;
+  background: #fbf8f0;
+}
+
+.bearilly-app .portal-notifications li p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.bearilly-app .student-account-section {
+  margin-top: 26px;
+}
+
+/* Dark theme */
+
+.bearilly-app[data-theme="dark"] .portal-page-heading,
+.bearilly-app[data-theme="dark"] .student-command-centre,
+.bearilly-app[data-theme="dark"] .stage-tracker,
+.bearilly-app[data-theme="dark"] .portal-card-grid .dashboard-section {
+  background: #19283d;
+  border-color: #34445a;
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .portal-heading-copy h1,
+.bearilly-app[data-theme="dark"] .student-progress-heading h2,
+.bearilly-app[data-theme="dark"] .stage-tracker-heading h2,
+.bearilly-app[data-theme="dark"] .stage-list li strong,
+.bearilly-app[data-theme="dark"] .portal-card-grid .dashboard-section h2 {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .portal-heading-copy p,
+.bearilly-app[data-theme="dark"] .stage-tracker-heading p,
+.bearilly-app[data-theme="dark"] .stage-list li small {
+  color: #b6c2d2;
+}
+
+.bearilly-app[data-theme="dark"] .portal-page .competition-id,
+.bearilly-app[data-theme="dark"] .stage-list li,
+.bearilly-app[data-theme="dark"] .portal-notifications li {
+  background: #101b2b;
+  border-color: #34445a;
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .stage-list li.active {
+  background: #25364c;
+  border-color: #d4ad54;
+}
+
+.bearilly-app[data-theme="dark"] .stage-list li.complete {
+  background: #203b35;
+  border-color: #548c70;
+}
+
+.bearilly-app[data-theme="dark"] .finale-status-card {
+  background: #302b20;
+  border-color: #806b3b;
+}
+
+.bearilly-app[data-theme="dark"] .finale-status-card h2 {
+  color: #f5d989;
+}
+
+.bearilly-app[data-theme="dark"] .finale-status-card p {
+  color: #d4dbea;
+}
+
+.bearilly-app[data-theme="dark"] .student-next-action {
+  background: #25364c;
+  border-color: #806b3b;
+}
+
+.bearilly-app[data-theme="dark"] .portal-notifications li.unread {
+  background: #302b20;
+  border-color: #806b3b;
+}
+
+/* Responsive layout */
+
+@media (max-width: 900px) {
+  .bearilly-app .student-overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bearilly-app .stage-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .bearilly-app .portal-page {
+    width: calc(100% - 24px);
+    margin: 18px auto 32px;
+  }
+
+  .bearilly-app .portal-page-heading {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px;
+  }
+
+  .bearilly-app .portal-heading-main {
+    align-items: center;
+    gap: 14px;
+  }
+
+  .bearilly-app .portal-heading-mascot {
+    width: 78px;
+    height: 78px;
+    flex-basis: 78px;
+    border-radius: 14px;
+  }
+
+  .bearilly-app .portal-heading-copy h1 {
+    font-size: 23px;
+  }
+
+  .bearilly-app .portal-page .competition-id {
+    width: 100%;
+  }
+
+  .bearilly-app .student-command-centre,
+  .bearilly-app .stage-tracker {
+    padding: 18px;
+  }
+
+  .bearilly-app .student-overview-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .bearilly-app .student-next-action,
+  .bearilly-app .stage-tracker-heading,
+  .bearilly-app .finale-status-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .bearilly-app .stage-list {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .bearilly-app .stage-list li {
+    min-height: 130px;
+    padding: 13px;
+  }
+
+  .bearilly-app .portal-card-grid.dashboard-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .bearilly-app .portal-card-grid .dashboard-notifications {
+    grid-column: auto;
+  }
+
+  .bearilly-app .portal-card-grid .dashboard-section {
+    padding: 18px;
+  }
+
+  .bearilly-app .portal-notifications li {
+    flex-direction: column;
+    gap: 10px;
+  }
+}  
+
+
+/* =========================================
+   TEACHER DASHBOARD NAVIGATION
+========================================= */
+
+.teacher-dashboard-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 30px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(20, 34, 56, 0.05);
+}
+
+.teacher-nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 17px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #183153;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.teacher-nav-link:hover {
+  background: #eef3f9;
+  border-color: #dce5ef;
+  transform: translateY(-1px);
+}
+
+.teacher-nav-link.active {
+  background: #183153;
+  color: #ffffff;
+}
+
+.teacher-nav-link.active:hover {
+  background: #24466f;
+  color: #ffffff;
+}
+
+/* Keep dashboard sections visible below the sticky site header. */
+
+#teacher-account,
+#teacher-assignments,
+#teacher-question-bank {
+  scroll-margin-top: 100px;
+}
+
+/* =========================================
+   TEACHER DASHBOARD DARK MODE
+========================================= */
+
+.bearilly-app[data-theme="dark"] .teacher-dashboard-nav {
+  background: #142238;
+  border-color: #34445a;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.bearilly-app[data-theme="dark"] .teacher-nav-link {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .teacher-nav-link:hover {
+  background: #263a55;
+  border-color: #455a75;
+  color: #ffffff;
+}
+
+.bearilly-app[data-theme="dark"] .teacher-nav-link.active {
+  background: #d6ad55;
+  color: #142238;
+}
+
+.bearilly-app[data-theme="dark"] .teacher-nav-link.active:hover {
+  background: #e5c477;
+  color: #142238;
+}
+
+/* =========================================
+   TEACHER DASHBOARD MOBILE RESPONSIVENESS
+========================================= */
+
+@media (max-width: 600px) {
+  .teacher-dashboard-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .teacher-nav-link {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 8px;
+    font-size: 12px;
+  }
+}
+
+
+/* =========================================================
+   STUDENT DASHBOARD REORGANISATION
+   Scoped styles: Student Dashboard only
+   ========================================================= */
+
+.student-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.student-dashboard-section {
+  width: 100%;
+  margin: 0;
+}
+
+.student-dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.student-dashboard-section-heading h2 {
+  margin: 5px 0 6px;
+  color: var(--navy);
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+}
+
+.student-dashboard-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.student-dashboard-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.student-dashboard-section-grid > * {
+  min-width: 0;
+}
+
+.student-dashboard-section-grid .dashboard-section {
+  height: 100%;
+  min-width: 0;
+}
+
+.student-dashboard-section-grid .dashboard-section h2 {
+  margin-top: 0;
+}
+
+.student-dashboard-wide-card {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.student-dashboard-wide-card .stage-tracker,
+.student-dashboard-wide-card .finale-status-card {
+  margin: 0;
+  width: 100%;
+}
+
+.student-dashboard-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.student-dashboard-quick-links button {
+  max-width: 100%;
+}
+
+.student-locked-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.student-creation-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.student-creation-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, #f7f9fc);
+}
+
+.student-creation-stats strong {
+  color: var(--navy);
+  font-size: 1.45rem;
+}
+
+.student-creation-stats span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.student-dashboard .portal-notifications {
+  padding-left: 0;
+}
+
+.student-dashboard .portal-notifications li {
+  min-width: 0;
+}
+
+.student-dashboard .portal-notifications li p {
+  overflow-wrap: anywhere;
+}
+
+.student-dashboard .portal-prize {
+  gap: 14px;
+}
+
+.student-dashboard .dashboard-exam-entry {
+  gap: 10px;
+}
+
+.student-dashboard .dashboard-card {
+  min-width: 0;
+  height: 100%;
+}
+
+.student-dashboard .dashboard-card p {
+  overflow-wrap: anywhere;
+}
+
+.student-dashboard .student-locked-content > p {
+  margin-bottom: 0;
+}
+
+/* Dark theme */
+.bearilly-app[data-theme="dark"] .student-dashboard-section-heading h2 {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .student-dashboard-section-heading p {
+  color: #b6c2d2;
+}
+
+.bearilly-app[data-theme="dark"] .student-creation-stats > div {
+  background: #101b2b;
+  border-color: #34445a;
+}
+
+.bearilly-app[data-theme="dark"] .student-creation-stats strong {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .student-creation-stats span {
+  color: #b6c2d2;
+}
+
+/* Tablet and mobile */
+@media (max-width: 760px) {
+  .student-dashboard {
+    gap: 20px;
+  }
+
+  .student-dashboard-section-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .student-dashboard-wide-card {
+    grid-column: auto;
+  }
+
+  .student-dashboard-section-heading {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .student-dashboard-section-grid {
+    gap: 12px;
+  }
+
+  .student-dashboard-quick-links {
+    flex-direction: column;
+  }
+
+  .student-dashboard-quick-links button {
+    width: 100%;
+  }
+
+  .student-creation-stats {
+    gap: 7px;
+  }
+
+  .student-creation-stats > div {
+    padding: 10px 7px;
+  }
+
+  .student-creation-stats strong {
+    font-size: 1.2rem;
+  }
+
+  .student-creation-stats span {
+    font-size: 0.72rem;
+  }
+}
+
+
+/* =========================================================
+   STUDENT DASHBOARD REORGANISATION
+   Scoped styles: Student Dashboard only
+   ========================================================= */
+
+.student-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.student-dashboard-section {
+  width: 100%;
+  margin: 0;
+}
+
+.student-dashboard-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.student-dashboard-section-heading h2 {
+  margin: 5px 0 6px;
+  color: var(--navy);
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+}
+
+.student-dashboard-section-heading p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.student-dashboard-section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.student-dashboard-section-grid > * {
+  min-width: 0;
+}
+
+.student-dashboard-section-grid .dashboard-section {
+  height: 100%;
+  min-width: 0;
+}
+
+.student-dashboard-section-grid .dashboard-section h2 {
+  margin-top: 0;
+}
+
+.student-dashboard-wide-card {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.student-dashboard-wide-card .stage-tracker,
+.student-dashboard-wide-card .finale-status-card {
+  margin: 0;
+  width: 100%;
+}
+
+.student-dashboard-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.student-dashboard-quick-links button {
+  max-width: 100%;
+}
+
+.student-locked-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.student-creation-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.student-creation-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, #f7f9fc);
+}
+
+.student-creation-stats strong {
+  color: var(--navy);
+  font-size: 1.45rem;
+}
+
+.student-creation-stats span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.student-dashboard .portal-notifications {
+  padding-left: 0;
+}
+
+.student-dashboard .portal-notifications li {
+  min-width: 0;
+}
+
+.student-dashboard .portal-notifications li p {
+  overflow-wrap: anywhere;
+}
+
+.student-dashboard .portal-prize {
+  gap: 14px;
+}
+
+.student-dashboard .dashboard-exam-entry {
+  gap: 10px;
+}
+
+.student-dashboard .dashboard-card {
+  min-width: 0;
+  height: 100%;
+}
+
+.student-dashboard .dashboard-card p {
+  overflow-wrap: anywhere;
+}
+
+.student-dashboard .student-locked-content > p {
+  margin-bottom: 0;
+}
+
+/* Dark theme */
+.bearilly-app[data-theme="dark"] .student-dashboard-section-heading h2 {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .student-dashboard-section-heading p {
+  color: #b6c2d2;
+}
+
+.bearilly-app[data-theme="dark"] .student-creation-stats > div {
+  background: #101b2b;
+  border-color: #34445a;
+}
+
+.bearilly-app[data-theme="dark"] .student-creation-stats strong {
+  color: #e5edf8;
+}
+
+.bearilly-app[data-theme="dark"] .student-creation-stats span {
+  color: #b6c2d2;
+}
+
+/* Tablet and mobile */
+@media (max-width: 760px) {
+  .student-dashboard {
+    gap: 20px;
+  }
+
+  .student-dashboard-section-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .student-dashboard-wide-card {
+    grid-column: auto;
+  }
+
+  .student-dashboard-section-heading {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .student-dashboard-section-grid {
+    gap: 12px;
+  }
+
+  .student-dashboard-quick-links {
+    flex-direction: column;
+  }
+
+  .student-dashboard-quick-links button {
+    width: 100%;
+  }
+
+  .student-creation-stats {
+    gap: 7px;
+  }
+
+  .student-creation-stats > div {
+    padding: 10px 7px;
+  }
+
+  .student-creation-stats strong {
+    font-size: 1.2rem;
+  }
+
+  .student-creation-stats span {
+    font-size: 0.72rem;
+  }
+}
+

@@ -18,6 +18,7 @@ import AdminExaminations from "./AdminExaminations";
 import BearillyPurpose from "./BearillyPurpose";
 import PasswordRecovery from "./PasswordRecovery";
 import BearMascot from "./BearMascot";
+import StudentDashboard from "./StudentDashboard";
 
 import {
   getAccessToken,
@@ -59,10 +60,10 @@ const initialProfileForm = {
 };
 
 const competitionCategories = [
-  { value: "PRIMARY_JUNIOR", label: "Primary Junior (Primary 3–4)" },
-  { value: "PRIMARY_SENIOR", label: "Primary Senior (Primary 5–6)" },
-  { value: "JUNIOR_SECONDARY", label: "Junior Secondary (JSS 1–3)" },
-  { value: "SENIOR_SECONDARY", label: "Senior Secondary (SS1–SS3)" },
+  { value: "PRIMARY_JUNIOR", label: "Primary Junior (Primary 3-4)" },
+  { value: "PRIMARY_SENIOR", label: "Primary Senior (Primary 5-6)" },
+  { value: "JUNIOR_SECONDARY", label: "Junior Secondary (JSS 1-3)" },
+  { value: "SENIOR_SECONDARY", label: "Senior Secondary (SS1-SS3)" },
 ];
 
 function formatDateTime(value) {
@@ -115,17 +116,12 @@ function isStudent(account) {
 
 function App() {
   const [page, setPage] = useState(() => {
-    if (window.location.pathname === "/payment/return") {
-      return "payment-return";
-    }
+    const pathname = window.location.pathname;
 
-    if (window.location.pathname === "/reset-password") {
-      return "reset-password";
-    }
-
-    if (window.location.pathname === "/forgot-password") {
-      return "forgot-password";
-    }
+    if (pathname === "/payment/return") return "payment-return";
+    if (pathname === "/reset-password") return "reset-password";
+    if (pathname === "/forgot-password") return "forgot-password";
+    if (pathname === "/teacher-dashboard") return "teacher-dashboard";
 
     return "home";
   });
@@ -338,6 +334,11 @@ function App() {
       }
 
       if (!getAccessToken()) {
+        if (window.location.pathname === "/teacher-dashboard") {
+          window.history.replaceState({}, "", "/");
+          setPage("login");
+        }
+
         setSessionReady(true);
         return;
       }
@@ -375,6 +376,14 @@ function App() {
         setUser(account);
 
         await openAccountDashboard(account);
+
+        // Only teacher accounts are allowed to remain on this URL.
+        if (
+          window.location.pathname === "/teacher-dashboard" &&
+          !isTeacher(account)
+        ) {
+          window.history.replaceState({}, "", "/");
+        }
 
         let allowedPages = [];
 
@@ -442,6 +451,11 @@ function App() {
         setStudentDetails(null);
         setTeacherProfile(null);
 
+        if (window.location.pathname === "/teacher-dashboard") {
+          window.history.replaceState({}, "", "/");
+          setPage("login");
+        }
+
         setError(
           err.message ||
             "Your session has expired. Please sign in again."
@@ -453,6 +467,79 @@ function App() {
 
     restoreSession();
   }, []);
+
+  /* =========================================
+     BROWSER BACK / FORWARD NAVIGATION
+  ========================================= */
+
+  useEffect(() => {
+    async function handlePopState() {
+      const pathname = window.location.pathname;
+
+      if (pathname === "/teacher-dashboard") {
+        if (!getAccessToken()) {
+          window.history.replaceState({}, "", "/");
+          setPage("login");
+          return;
+        }
+
+        if (isTeacher(user)) {
+          clearMessages();
+          setPage("teacher-dashboard");
+
+          try {
+            await loadTeacherWorkspace();
+          } catch (err) {
+            setError(err.message);
+          }
+
+          return;
+        }
+
+        if (user) {
+          try {
+            await openAccountDashboard(user);
+            window.history.replaceState({}, "", "/");
+          } catch (err) {
+            setError(err.message);
+            setPage("login");
+            window.history.replaceState({}, "", "/");
+          }
+
+          return;
+        }
+
+        // Session restoration may still be in progress.
+        setPage("login");
+        return;
+      }
+
+      if (pathname === "/payment/return") {
+        setPage("payment-return");
+        return;
+      }
+
+      if (pathname === "/forgot-password") {
+        setPage("forgot-password");
+        return;
+      }
+
+      if (pathname === "/reset-password") {
+        setPage("reset-password");
+        return;
+      }
+
+      if (page === "teacher-dashboard") {
+        setPage("home");
+      }
+    }
+
+    window.addEventListener("popstate", handlePopState);
+
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [user, page]);
 
   /* =========================================
      SAVE CURRENT PAGE AND SELECTION
@@ -486,7 +573,28 @@ function App() {
 
   function navigate(destination) {
     clearMessages();
+
+    if (destination === "teacher-dashboard") {
+      if (!getAccessToken() || !isTeacher(user)) {
+        if (window.location.pathname === "/teacher-dashboard") {
+          window.history.replaceState({}, "", "/");
+        }
+
+        setError("Please sign in with an authorized teacher account.");
+        setPage("login");
+        setMenuOpen(false);
+        return;
+      }
+
+      if (window.location.pathname !== "/teacher-dashboard") {
+        window.history.pushState({}, "", "/teacher-dashboard");
+      }
+    } else if (window.location.pathname === "/teacher-dashboard") {
+      window.history.replaceState({}, "", "/");
+    }
+
     setPage(destination);
+    setMenuOpen(false);
 
     if (destination === "competitions") {
       loadCompetitions();
@@ -623,6 +731,10 @@ function App() {
         setStudentDetails(null);
         await loadTeacherWorkspace();
 
+        if (window.location.pathname !== "/teacher-dashboard") {
+          window.history.pushState({}, "", "/teacher-dashboard");
+        }
+
         setPage("teacher-dashboard");
         setMessage("Welcome to your BEARILLY Teacher Portal.");
       } else if (isGuardian(account)) {
@@ -670,6 +782,11 @@ function App() {
       setTeacherCompetitionAssignments([]);
       setTeacherExaminationAssignments([]);
 
+      if (window.location.pathname === "/teacher-dashboard") {
+        window.history.replaceState({}, "", "/");
+      }
+
+      setPage("login");
       setError(err.message);
     } finally {
       setLoading(false);
@@ -830,6 +947,10 @@ function App() {
 
     sessionStorage.removeItem("bearilly_current_page");
     sessionStorage.removeItem("bearilly_selected_competition");
+
+    if (window.location.pathname === "/teacher-dashboard") {
+      window.history.replaceState({}, "", "/");
+    }
 
     setUser(null);
     setStudentDetails(null);
@@ -995,7 +1116,7 @@ function App() {
                 onClick={() => setMenuOpen(false)}
                 aria-label="Close navigation menu"
               >
-                ×
+                x
               </button>
             </div>
 
@@ -1126,7 +1247,7 @@ function App() {
             <section className="hero-section">
               <div className="hero-content">
                 <span className="eyebrow">
-                  LEARN · COMPETE · EXCEL
+                  LEARN | COMPETE | EXCEL
                 </span>
 
                 <h1>
@@ -1160,7 +1281,7 @@ function App() {
                 </div>
 
                 <div className="hero-note">
-                  <span>✦</span> Knowledge opens doors. Excellence
+                  <span>*</span> Knowledge opens doors. Excellence
                   creates opportunities.
                 </div>
               </div>
@@ -1169,10 +1290,10 @@ function App() {
                 <div className="hero-decoration decoration-one"></div>
                 <div className="hero-decoration decoration-two"></div>
 
-                 <BearMascot />
+                <BearMascot />
 
                 <div className="floating-badge">
-                  DISCOVER · LEARN · ACHIEVE
+                  DISCOVER | LEARN | ACHIEVE
                 </div>
               </div>
             </section>
@@ -1193,7 +1314,7 @@ function App() {
 
               <div className="feature-grid">
                 <article className="feature-card">
-                  <div className="feature-icon">📚</div>
+                  <div className="feature-icon">&#128218;</div>
                   <h3>Academic Excellence</h3>
                   <p>
                     Challenge yourself through structured educational
@@ -1202,7 +1323,7 @@ function App() {
                 </article>
 
                 <article className="feature-card">
-                  <div className="feature-icon">🎯</div>
+                  <div className="feature-icon">&#127919;</div>
                   <h3>Skill Development</h3>
                   <p>
                     Build confidence, demonstrate creativity and
@@ -1211,7 +1332,7 @@ function App() {
                 </article>
 
                 <article className="feature-card">
-                  <div className="feature-icon">🏆</div>
+                  <div className="feature-icon">&#127942;</div>
                   <h3>Recognition</h3>
                   <p>
                     Celebrate achievement through results, awards
@@ -1220,7 +1341,7 @@ function App() {
                 </article>
 
                 <article className="feature-card">
-                  <div className="feature-icon">🎨</div>
+                  <div className="feature-icon">&#127912;</div>
                   <h3>Young Creators Studio</h3>
                   <p>
                     Explore creativity, showcase original ideas
@@ -1228,26 +1349,25 @@ function App() {
                     projects.
                   </p>
                 </article>
-  
+
                 <article className="feature-card">
-             <div className="feature-icon">🤝</div>
-            <h3>Collaboration &amp; Teamwork</h3>
-           <p>
-        Learn together, exchange ideas, work with others
-        and develop communication and teamwork skills.
-      </p>
-     </article>
+                  <div className="feature-icon">&#129309;</div>
+                  <h3>Collaboration &amp; Teamwork</h3>
+                  <p>
+                    Learn together, exchange ideas, work with others
+                    and develop communication and teamwork skills.
+                  </p>
+                </article>
 
-      <article className="feature-card">
-     <div className="feature-icon">🚀</div>
-     <h3>Innovation &amp; Discovery</h3>
-     <p>
-    Explore new ideas, solve problems, discover
-    opportunities and turn curiosity into meaningful
-    achievements.
-    </p>
-   </article> 
-
+                <article className="feature-card">
+                  <div className="feature-icon">&#128640;</div>
+                  <h3>Innovation &amp; Discovery</h3>
+                  <p>
+                    Explore new ideas, solve problems, discover
+                    opportunities and turn curiosity into meaningful
+                    achievements.
+                  </p>
+                </article>
               </div>
             </section>
 
@@ -1442,8 +1562,6 @@ function App() {
                 />
               </label>
 
-              {/* FORGOT PASSWORD LINK */}
-
               <p className="form-switch">
                 <button
                   type="button"
@@ -1471,7 +1589,6 @@ function App() {
                 </button>
               </p>
             </form>
-
           </section>
         )}
 
@@ -1692,14 +1809,14 @@ function App() {
                 </p>
               </div>
 
-              <span className="status-pill">● Administrator Access</span>
+              <span className="status-pill">• Administrator Access</span>
             </div>
 
             <BearillyPurpose />
 
             <div className="dashboard-grid">
               <article className="dashboard-card">
-                <div className="feature-icon">📚</div>
+                <div className="feature-icon">&#128214;</div>
                 <h3>Examination Workspace</h3>
                 <p>
                   Create and manage examinations, build the question
@@ -1715,7 +1832,7 @@ function App() {
               </article>
 
               <article className="dashboard-card">
-                <div className="feature-icon">👨‍👩‍👧</div>
+                <div className="feature-icon">&#128106;</div>
                 <h3>Guardian Management</h3>
                 <p>
                   Manage guardian accounts and authorized
@@ -1727,7 +1844,7 @@ function App() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open Guardian Link Administration →
+                  Open Guardian Link Administration &gt;
                 </a>
               </article>
 
@@ -1742,12 +1859,12 @@ function App() {
                   className="text-button"
                   onClick={() => navigate("young-creators")}
                 >
-                  Open Product Management →
+                  Open Product Management &gt;
                 </button>
               </article>
 
               <article className="dashboard-card">
-                <div className="feature-icon">🎓</div>
+                <div className="feature-icon">&#127891;</div>
                 <h3>Teacher Management</h3>
                 <p>
                   Create teacher accounts, manage teacher information,
@@ -1762,7 +1879,7 @@ function App() {
               </article>
 
               <article className="dashboard-card">
-                <div className="feature-icon">🎥</div>
+                <div className="feature-icon">&#127909;</div>
                 <h3>Video Assessment &amp; Review</h3>
                 <p>
                   Review student video submissions, monitor AI assessments,
@@ -1777,7 +1894,7 @@ function App() {
               </article>
 
               <article className="dashboard-card">
-                <div className="feature-icon">🏆</div>
+                <div className="feature-icon">&#127942;</div>
                 <h3>Competition &amp; Registration Management</h3>
                 <p>
                   Create and manage competitions, configure registration
@@ -1791,7 +1908,7 @@ function App() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Open Competition Management →
+                  Open Competition Management &gt;
                 </a>
 
                 <a
@@ -1800,11 +1917,12 @@ function App() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Manage Student Registrations →
+                  Manage Student Registrations &gt;
                 </a>
               </article>
+
               <article className="dashboard-card">
-                <div className="feature-icon">🏆</div>
+                <div className="feature-icon">&#127891;</div>
                 <h3>Certificates &amp; Awards</h3>
                 <p>
                   Review student certificate applications, approve awards,
@@ -1814,9 +1932,10 @@ function App() {
                   className="text-button"
                   onClick={() => navigate("certificates-admin")}
                 >
-                  Open Certificate Management →
+                  Open Certificate Management &gt;
                 </button>
-              </article>            </div>
+              </article>
+            </div>
           </section>
         )}
 
@@ -1838,7 +1957,7 @@ function App() {
                 className="button button-outline"
                 onClick={() => navigate("admin-dashboard")}
               >
-                ← Back to Admin Dashboard
+                &lt; Back to Admin Dashboard
               </button>
             </div>
 
@@ -1849,7 +1968,11 @@ function App() {
         {/* ADMIN VIDEO ASSESSMENT & REVIEW */}
 
         {page === "admin-video-assessment" &&
-          isAdministrator(user) && <AdminVideoAssessment onBack={() => navigate("admin-dashboard")} />}
+          isAdministrator(user) && (
+            <AdminVideoAssessment
+              onBack={() => navigate("admin-dashboard")}
+            />
+          )}
 
         {page === "certificates-admin" && isAdministrator(user) && (
           <AdminCertificates onBack={() => navigate("admin-dashboard")} />
@@ -1859,6 +1982,73 @@ function App() {
 
         {page === "teacher-dashboard" && isTeacher(user) && (
           <section className="dashboard-page">
+
+            {/* TEACHER DASHBOARD NAVIGATION */}
+
+            <nav
+              className="teacher-dashboard-nav"
+              aria-label="Teacher dashboard navigation"
+            >
+              <button
+                type="button"
+                className="teacher-nav-link active"
+                onClick={() =>
+                  window.scrollTo({ top: 0, behavior: "smooth" })
+                }
+              >
+                <span aria-hidden="true">⌂</span>
+                Dashboard
+              </button>
+
+              <button
+                type="button"
+                className="teacher-nav-link"
+                onClick={() =>
+                  document
+                    .getElementById("teacher-account")
+                    ?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    })
+                }
+              >
+                <span aria-hidden="true">♙</span>
+                My Account
+              </button>
+
+              <button
+                type="button"
+                className="teacher-nav-link"
+                onClick={() =>
+                  document
+                    .getElementById("teacher-assignments")
+                    ?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    })
+                }
+              >
+                <span aria-hidden="true">▤</span>
+                My Assignments
+              </button>
+
+              <button
+                type="button"
+                className="teacher-nav-link"
+                onClick={() =>
+                  document
+                    .getElementById("teacher-question-bank")
+                    ?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    })
+                }
+              >
+                <span aria-hidden="true">✎</span>
+                Question Bank
+              </button>
+            </nav>
+
             <div className="dashboard-heading">
               <div>
                 <span className="eyebrow">TEACHER PORTAL</span>
@@ -1869,13 +2059,13 @@ function App() {
                 </p>
               </div>
 
-              <span className="status-pill">● Teacher Account</span>
+              <span className="status-pill">• Teacher Account</span>
             </div>
 
             <BearillyPurpose />
             <ProfilePictureSettings user={user} onUpdated={setUser} />
 
-            <div className="dashboard-grid">
+            <div className="dashboard-grid" id="teacher-account">
               <article className="dashboard-card">
                 <div className="feature-icon">👤</div>
                 <h3>My Account</h3>
@@ -1917,8 +2107,12 @@ function App() {
                 )}
               </article>
 
-              <article className="dashboard-card">
-                <div className="feature-icon">🏆</div>
+              <article
+                className="dashboard-card"
+                id="teacher-assignments"
+              >
+                <div className="feature-icon">🏆
+</div>
                 <h3>My Competition Assignments</h3>
                 <p>
                   {teacherCompetitionAssignments.length} assignment(s)
@@ -1971,7 +2165,7 @@ function App() {
                   className="text-button"
                   onClick={() => navigate("competitions")}
                 >
-                  View Competitions →
+                  View Competitions &gt;
                 </button>
               </article>
 
@@ -1990,9 +2184,11 @@ function App() {
               </article>
             </div>
 
-            <TeacherQuestionWorkspace
-              examinationAssignments={teacherExaminationAssignments}
-            />
+            <div id="teacher-question-bank">
+              <TeacherQuestionWorkspace
+                examinationAssignments={teacherExaminationAssignments}
+              />
+            </div>
 
             <div className="portal-page-actions">
               <button
@@ -2052,162 +2248,26 @@ function App() {
         {/* STUDENT DASHBOARD */}
 
         {page === "dashboard" && isStudent(user) && (
-          <section className="dashboard-page">
-            <div className="dashboard-heading">
-              <div>
-                <span className="eyebrow">STUDENT PORTAL</span>
-                <h1>Welcome, {studentName}!</h1>
-                <p>
-                  Your BEARILLY learning and competition workspace.
-                </p>
-              </div>
+          <StudentDashboard
+            user={user}
+            studentDetails={studentDetails}
+            registrations={registrations}
+            competitionCategories={competitionCategories}
+            onNavigate={(destination) => {
+              const routes = {
+                exams: "examinations",
+                videos: "video-submissions",
+                creators: "young-creators",
+              };
 
-              <span className="status-pill">● Account Active</span>
-            </div>
-
-            <ProfilePictureSettings user={user} onUpdated={setUser} />
-
-            <div className="dashboard-grid">
-              <article className="dashboard-card">
-                <div className="feature-icon">👤</div>
-                <h3>My Account</h3>
-                <p>{user?.first_name} {user?.last_name}</p>
-                <p>{user?.email}</p>
-                <p>Role: {user?.role}</p>
-              </article>
-
-              <article className="dashboard-card">
-                <div className="feature-icon">🎓</div>
-                <h3>Student Profile</h3>
-
-                {studentDetails ? (
-                  <>
-                    <p><strong>Registration Number:</strong></p>
-                    <p>{studentDetails.registration_number}</p>
-                    <p>
-                      <strong>School:</strong> {studentDetails.school_name}
-                    </p>
-                    <p>
-                      <strong>Class:</strong> {studentDetails.class_level}
-                    </p>
-                    <p>
-                      <strong>Category:</strong>{" "}
-                      {competitionCategories.find(
-                        (category) =>
-                          category.value === studentDetails.competition_category
-                      )?.label || studentDetails.competition_category}
-                    </p>
-                    <span className="coming-soon">
-                      {studentDetails.is_approved
-                        ? "Profile Approved"
-                        : "Pending Profile Approval"}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <p>Your student profile has not been completed.</p>
-                    <button
-                      className="text-button"
-                      onClick={() => navigate("student-profile")}
-                    >
-                      Complete Student Profile →
-                    </button>
-                  </>
-                )}
-              </article>
-
-              <article className="dashboard-card">
-                <div className="feature-icon">🏆</div>
-                <h3>Competitions</h3>
-                <p>Discover available educational competitions.</p>
-                <button
-                  className="text-button"
-                  onClick={() => navigate("competitions")}
-                >
-                  Explore Competitions →
-                </button>
-              </article>
-
-              <article className="dashboard-card">
-                <div className="feature-icon">📝</div>
-                <h3>My Competition Registrations</h3>
-
-                <p>
-                  {registrations.length} competition registration(s)
-                  recorded.
-                </p>
-
-                {registrations.length > 0 ? (
-                  registrations.map((registration) => (
-                    <p key={registration.id}>
-                      <strong>
-                        {registration.competition_name}
-                      </strong>
-                      {" — "}
-                      {registration.status_display || registration.status}
-                      {registration.category_name
-                        ? ` (${registration.category_name})`
-                        : ""}
-                    </p>
-                  ))
-                ) : (
-                  <p>You have not registered for a competition yet.</p>
-                )}
-
-                <button
-                  className="text-button"
-                  onClick={() => navigate("competitions")}
-                >
-                  Find Competitions →
-                </button>
-              </article>
-
-              <article className="dashboard-card">
-                <div className="feature-icon">📚</div>
-                <h3>Examinations</h3>
-                <p>
-                  Access your available examinations, answer questions
-                  and submit your examination online.
-                </p>
-                <button
-                  className="text-button"
-                  onClick={() => navigate("examinations")}
-                >
-                  Open Examination Portal →
-                </button>
-              </article>
-
-              <article className="dashboard-card">
-                <div className="feature-icon">🎬</div>
-                <h3>Video Submissions</h3>
-                <p>
-                  Upload your competition video, submit it for assessment
-                  and monitor assessment and judge review progress.
-                </p>
-                <button
-                  className="text-button"
-                  onClick={() => navigate("video-submissions")}
-                >
-                  Open Video Submission Portal →
-                </button>
-              </article>
-
-              <article className="dashboard-card">
-                <div className="feature-icon">🎨</div>
-                <h3>Young Creators Studio</h3>
-                <p>
-                  Explore creative opportunities, develop product ideas,
-                  and showcase your approved creations.
-                </p>
-                <button
-                  className="text-button"
-                  onClick={() => navigate("young-creators")}
-                >
-                  Open Young Creators Studio →
-                </button>
-              </article>
-            </div>
-          </section>
+              navigate(routes[destination] || destination);
+            }}
+            onUserUpdate={(updatedProfile) => {
+              if (updatedProfile) {
+                setUser(updatedProfile);
+              }
+            }}
+          />
         )}
 
         {/* STUDENT EXAMINATION WORKSPACE */}
@@ -2308,7 +2368,7 @@ function App() {
                     className="button button-outline"
                     onClick={() => openCompetition(competition)}
                   >
-                    View Competition Details →
+                    View Competition Details &gt;
                   </button>
 
                   {competition.categories?.length > 0 && (
@@ -2335,7 +2395,7 @@ function App() {
               className="button button-outline"
               onClick={returnToCompetitions}
             >
-              ← Back to Competitions
+              &lt; Back to Competitions
             </button>
 
             <div className="form-page">
@@ -2596,12 +2656,12 @@ function App() {
           <strong>BEARILLY</strong>
         </div>
         <nav className="footer-socials" aria-label="Social media">
-          <a href="#" aria-label="LinkedIn">in</a>
-          <a href="#" aria-label="X">𝕏</a>
-          <a href="#" aria-label="Instagram">◎</a>
-          <a href="#" aria-label="Facebook">f</a>
-        </nav>
-        <small>© {new Date().getFullYear()} BEARILLY Educational Competition</small>
+  <a href="#" aria-label="LinkedIn">in</a>
+  <a href="#" aria-label="X">X</a>
+  <a href="#" aria-label="Instagram">◎</a>
+  <a href="#" aria-label="Facebook">f</a>
+</nav>
+<small>© {new Date().getFullYear()} BEARILLY Educational Competition</small>
       </footer>
     </div>
   );

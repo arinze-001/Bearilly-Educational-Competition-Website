@@ -2663,6 +2663,22 @@ function App() {
 </nav>
 <small>© {new Date().getFullYear()} BEARILLY Educational Competition</small>
       </footer>
+
+        {page === "home" && (
+        <div
+          style={{
+            textAlign: "center",
+            padding: "12px 16px 18px",
+            color: "#849187",
+            fontSize: "11px",
+          }}
+        >
+          Powered by{" "}
+          <strong style={{ color: "#23845D", fontWeight: 600 }}>
+          ALPHA DIGITAL
+          </strong>
+        </div>
+      )}
     </div>
   );
 }

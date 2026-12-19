@@ -1,4 +1,7 @@
-﻿from django.http import FileResponse
+﻿
+import io
+
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, permissions, status
@@ -15,6 +18,7 @@ from apps.certificates.services import (
     approve_completion_certificate,
     reject_completion_certificate,
     create_completion_certificate_application,
+    generate_certificate_pdf,
 )
 from apps.certificates.api.serializers import (
     CertificateApplicationSerializer,
@@ -139,30 +143,36 @@ class StudentCertificateDownloadView(APIView):
 
     def get(self, request, certificate_id):
         certificate = get_object_or_404(
-            Certificate.objects.select_related("student__user"),
+            Certificate.objects.select_related(
+                "student__user",
+                "examination_result",
+                "winner",
+            ),
             id=certificate_id,
             student__user=request.user,
             approval_status=Certificate.ApprovalStatus.APPROVED,
             is_valid=True,
         )
 
-        if (
-            certificate.issued_at is None
-            or not certificate.file
-            or not certificate.file.storage.exists(certificate.file.name)
-        ):
+        if certificate.issued_at is None:
             return Response(
-                {"detail": "Certificate PDF is not available."},
+                {"detail": "Certificate has not been issued."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        # Generate the latest certificate design in memory.
+        # Do not overwrite the existing official stored PDF.
+        pdf_content = generate_certificate_pdf(
+            certificate,
+            save_to_certificate=False,
+        )
+
         return FileResponse(
-            certificate.file.open("rb"),
+            io.BytesIO(pdf_content),
             as_attachment=True,
             filename=f"{certificate.certificate_number}.pdf",
             content_type="application/pdf",
         )
-
 
 
 class EligibleCertificateResultsView(generics.ListAPIView):

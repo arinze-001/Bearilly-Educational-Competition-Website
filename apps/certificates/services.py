@@ -1,10 +1,11 @@
 
 import hashlib
 import io
+import math
+import os
 import uuid
 
 import qrcode
-
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
@@ -24,14 +25,23 @@ from apps.finale.services import (
 )
 
 
-NAVY = colors.HexColor("#101B35")
-DARK_NAVY = colors.HexColor("#0A1226")
-GOLD = colors.HexColor("#D4AF37")
-LIGHT_GOLD = colors.HexColor("#F4D77A")
-WHITE = colors.white
-MUTED = colors.HexColor("#D5D9E2")
+# ============================================================
+# BEARILLY CERTIFICATE DESIGN COLORS
+# ============================================================
+
+NAVY = colors.HexColor("#071A38")
+DEEP_BLUE = colors.HexColor("#061329")
+GOLD = colors.HexColor("#D5A52A")
+LIGHT_GOLD = colors.HexColor("#F6D978")
+CREAM = colors.HexColor("#FFFDF5")
+INK = colors.HexColor("#10264B")
+MUTED = colors.HexColor("#59647A")
 INK_BLUE = colors.HexColor("#8CB7FF")
 
+
+# ============================================================
+# CERTIFICATE VERIFICATION
+# ============================================================
 
 def get_certificate_verification_url(certificate):
     """Build the public certificate verification URL."""
@@ -48,6 +58,10 @@ def get_certificate_verification_url(certificate):
     )
 
 
+# ============================================================
+# TEXT HELPERS
+# ============================================================
+
 def _safe_text(value):
     """Return a clean printable string."""
 
@@ -55,6 +69,37 @@ def _safe_text(value):
         return ""
 
     return str(value).strip()
+
+
+def _fit_text(
+    pdf,
+    text,
+    x,
+    y,
+    max_width,
+    font,
+    size,
+    minimum=7,
+    color=INK,
+):
+    """Fit centered text within a maximum width."""
+
+    text = _safe_text(text)
+
+    if not text:
+        return
+
+    while size > minimum:
+        pdf.setFont(font, size)
+
+        if pdf.stringWidth(text, font, size) <= max_width:
+            break
+
+        size -= 0.5
+
+    pdf.setFillColor(color)
+    pdf.setFont(font, size)
+    pdf.drawCentredString(x, y, text)
 
 
 def _draw_centered_fit(
@@ -65,34 +110,57 @@ def _draw_centered_fit(
     font_name,
     font_size,
     minimum_size=8,
-    color=WHITE,
+    color=CREAM,
 ):
-    """Draw centered text while reducing its size when necessary."""
+    """Compatibility helper for centered fitted text."""
 
-    value = _safe_text(value)
+    _fit_text(
+        document,
+        value,
+        center_x,
+        y,
+        220 * mm,
+        font_name,
+        font_size,
+        minimum_size,
+        color,
+    )
 
-    if not value:
-        return
 
-    current_size = font_size
-    maximum_width = 220 * mm
+# ============================================================
+# GOLD STAR
+# ============================================================
 
-    while current_size > minimum_size:
-        document.setFont(font_name, current_size)
+def _gold_star(pdf, x, y, size=5):
 
-        if document.stringWidth(
-            value,
-            font_name,
-            current_size,
-        ) <= maximum_width:
-            break
+    pdf.saveState()
+    pdf.setFillColor(GOLD)
 
-        current_size -= 1
+    path = pdf.beginPath()
 
-    document.setFillColor(color)
-    document.setFont(font_name, current_size)
-    document.drawCentredString(center_x, y, value)
+    for i in range(10):
+        angle = math.radians(90 + i * 36)
 
+        radius = size if i % 2 == 0 else size * 0.42
+
+        px = x + radius * math.cos(angle)
+        py = y + radius * math.sin(angle)
+
+        if i == 0:
+            path.moveTo(px, py)
+        else:
+            path.lineTo(px, py)
+
+    path.close()
+
+    pdf.drawPath(path, fill=1, stroke=0)
+
+    pdf.restoreState()
+
+
+# ============================================================
+# CERTIFICATE INFORMATION
+# ============================================================
 
 def _get_certificate_information(certificate, student):
     """
@@ -111,6 +179,7 @@ def _get_certificate_information(certificate, student):
     achievement = ""
 
     if result is not None:
+
         competition = result.competition
 
         competition_name = _safe_text(
@@ -120,6 +189,7 @@ def _get_certificate_information(certificate, student):
         category = result.category
 
         if category is not None:
+
             get_level_display = getattr(
                 category,
                 "get_level_display",
@@ -155,6 +225,7 @@ def _get_certificate_information(certificate, student):
             )
 
     elif winner is not None:
+
         competition = winner.competition
 
         competition_name = _safe_text(
@@ -162,6 +233,7 @@ def _get_certificate_information(certificate, student):
         )
 
         finalist = winner.finalist
+
         category = getattr(
             finalist,
             "category",
@@ -169,6 +241,7 @@ def _get_certificate_information(certificate, student):
         )
 
         if category is not None:
+
             get_level_display = getattr(
                 category,
                 "get_level_display",
@@ -181,6 +254,7 @@ def _get_certificate_information(certificate, student):
                 )
 
     if not academic_level:
+
         get_category_display = getattr(
             student,
             "get_competition_category_display",
@@ -192,12 +266,13 @@ def _get_certificate_information(certificate, student):
                 get_category_display()
             )
 
-    # Remove the repeated competition name from the
-    # examination title while retaining its actual suffix.
+    # Remove repeated competition name from examination title.
     if examination_title and competition_name:
+
         normalized_title = examination_title
 
         if normalized_title.startswith(competition_name):
+
             normalized_title = normalized_title[
                 len(competition_name):
             ].strip()
@@ -227,6 +302,10 @@ def _get_certificate_information(certificate, student):
     }
 
 
+# ============================================================
+# EXISTING INFORMATION DRAWING HELPER
+# ============================================================
+
 def _draw_information_item(
     document,
     x,
@@ -248,22 +327,22 @@ def _draw_information_item(
         f"{label.upper()}:",
     )
 
-    available_width = item_width
     font_size = 9
 
     while font_size > 7:
+
         document.setFont("Helvetica", font_size)
 
         if document.stringWidth(
             value,
             "Helvetica",
             font_size,
-        ) <= available_width:
+        ) <= item_width:
             break
 
         font_size -= 0.5
 
-    document.setFillColor(WHITE)
+    document.setFillColor(CREAM)
     document.setFont("Helvetica", font_size)
 
     document.drawString(
@@ -273,13 +352,17 @@ def _draw_information_item(
     )
 
 
+# ============================================================
+# EXISTING ACHIEVEMENT CALLOUT HELPER
+# ============================================================
+
 def _draw_achievement_callout(
     document,
     center_x,
     y,
     achievement,
 ):
-    """Draw the achievement as a prominent centered callout."""
+    """Compatibility helper for the previous certificate design."""
 
     if not achievement:
         return
@@ -292,7 +375,7 @@ def _draw_achievement_callout(
 
     document.saveState()
 
-    document.setFillColor(DARK_NAVY)
+    document.setFillColor(DEEP_BLUE)
     document.setStrokeColor(GOLD)
     document.setLineWidth(1.2)
 
@@ -327,6 +410,10 @@ def _draw_achievement_callout(
     document.restoreState()
 
 
+# ============================================================
+# DIGITAL AUTHENTICATION MARK
+# ============================================================
+
 def _draw_unique_digital_mark(
     document,
     certificate,
@@ -334,20 +421,16 @@ def _draw_unique_digital_mark(
     y,
 ):
     """
-    Draw a certificate-specific digital authentication mark.
+    Legacy decorative authentication helper.
 
-    The graphic is decorative digital authentication artwork.
-    It is not a human signature.
-
-    The signature graphic and its label are centered together.
-    The authentication information occupies a separate area.
+    Retained for compatibility with any existing references.
+    It is not called by the new production PDF generator.
     """
 
     seed = hashlib.sha256(
         str(certificate.reference).encode("utf-8")
     ).digest()
 
-    # Signature graphic position.
     signature_x = x - 3 * mm
 
     document.saveState()
@@ -364,19 +447,23 @@ def _draw_unique_digital_mark(
     path.moveTo(start_x, start_y)
 
     for index in range(4):
+
         offset = seed[index] / 255
 
         control_x_1 = start_x + (4 + offset * 5)
+
         control_y_1 = start_y + (
             (index % 2) * 4
         ) - 2
 
         end_x = start_x + 8
+
         end_y = start_y + (
             (seed[index + 4] / 255) * 6
         ) - 3
 
         control_x_2 = start_x + 6
+
         control_y_2 = end_y + (
             (seed[index + 8] / 255) * 5
         )
@@ -401,36 +488,29 @@ def _draw_unique_digital_mark(
 
     document.restoreState()
 
-    # The graphic consists of four 8-point segments.
-    # Its total width is 32 points.
-    # Center the label using the same point measurement.
     signature_width = 32
 
     signature_center_x = (
         signature_x + signature_width / 2
     )
 
-    # Signature label directly beneath the graphic.
-    document.setFillColor(LIGHT_GOLD)
-    document.setFont("Helvetica-Bold", 7)
+    document.setFillColor(INK)
+    document.setFont("Helvetica-Bold", 6.5)
 
     document.drawCentredString(
         signature_center_x,
         y - 9 * mm,
-        "Signature",
+        "Digital Mark",
     )
 
-    # Generate the certificate-specific authentication reference.
     mark_reference = hashlib.sha256(
         str(certificate.reference).encode("utf-8")
     ).hexdigest()[:12].upper()
 
-    # Separate authentication block with additional
-    # horizontal breathing room.
     authentication_x = x + 48 * mm
 
-    document.setFillColor(GOLD)
-    document.setFont("Helvetica-Bold", 7)
+    document.setFillColor(NAVY)
+    document.setFont("Helvetica-Bold", 6.5)
 
     document.drawString(
         authentication_x,
@@ -439,7 +519,7 @@ def _draw_unique_digital_mark(
     )
 
     document.setFillColor(MUTED)
-    document.setFont("Helvetica", 6.5)
+    document.setFont("Helvetica", 6)
 
     document.drawString(
         authentication_x,
@@ -448,16 +528,44 @@ def _draw_unique_digital_mark(
     )
 
 
+# ============================================================
+# APPROVED BEARILLY CERTIFICATE PDF GENERATOR
+# ============================================================
+
 def generate_certificate_pdf(
     certificate,
     save_to_certificate=True,
 ):
     """
-    Generate a professional BEARILLY landscape A4 certificate.
+    Generate the approved BEARILLY reference-design certificate.
 
-    Preserves the existing certificate number, reference,
-    QR verification URL and PDF storage workflow.
+    The approved reference artwork is used as the full-page
+    background. Student and examination details are generated
+    dynamically by redesign_preview_v2.py.
+
+    Preserves:
+    - Existing certificate number.
+    - Existing certificate reference.
+    - Existing verification URL.
+    - Existing PDF storage workflow.
+    - Existing approval and recovery workflows.
+
+    Preview mode returns PDF bytes without saving the file.
     """
+
+    # --------------------------------------------------------
+    # IMPORT APPROVED DESIGN GENERATOR
+    # --------------------------------------------------------
+
+    # Local import avoids a circular import because the preview
+    # generator imports helper functions from this module.
+    from apps.certificates.redesign_preview_v2 import (
+        generate_redesign_preview,
+    )
+
+    # --------------------------------------------------------
+    # VALIDATE STUDENT
+    # --------------------------------------------------------
 
     student = certificate.student
 
@@ -469,339 +577,46 @@ def generate_certificate_pdf(
             "This certificate has no associated student."
         )
 
-    student_name = student.user.get_full_name().strip()
-
-    if not student_name:
-        student_name = student.user.username
-
-    certificate_title = (
-        certificate.get_certificate_type_display()
-    )
+    # --------------------------------------------------------
+    # VALIDATE ISSUE DATE
+    # --------------------------------------------------------
 
     if certificate.issued_at is None:
         raise FinaleServiceError(
             "Certificate issue date has not been recorded."
         )
 
-    information = _get_certificate_information(
-        certificate,
-        student,
-    )
+    # --------------------------------------------------------
+    # GENERATE APPROVED REFERENCE-DESIGN PDF
+    # --------------------------------------------------------
 
-    verification_url = get_certificate_verification_url(
-        certificate
-    )
+    try:
+        pdf_content = generate_redesign_preview(certificate)
 
-    qr = qrcode.QRCode(
-        version=1,
-        box_size=8,
-        border=3,
-    )
+    except FinaleServiceError:
+        raise
 
-    qr.add_data(verification_url)
-    qr.make(fit=True)
+    except Exception as exc:
+        raise FinaleServiceError(
+            f"Certificate PDF generation failed: {exc}"
+        ) from exc
 
-    qr_image = qr.make_image(
-        fill_color="black",
-        back_color="white",
-    )
-
-    qr_buffer = io.BytesIO()
-    qr_image.save(qr_buffer, format="PNG")
-    qr_buffer.seek(0)
-
-    pdf_buffer = io.BytesIO()
-
-    page_size = landscape(A4)
-
-    document = canvas.Canvas(
-        pdf_buffer,
-        pagesize=page_size,
-    )
-
-    width, height = page_size
-    center_x = width / 2
-
-    # --------------------------------------------------
-    # BACKGROUND
-    # --------------------------------------------------
-
-    document.setFillColor(NAVY)
-
-    document.rect(
-        0,
-        0,
-        width,
-        height,
-        fill=1,
-        stroke=0,
-    )
-
-    # Outer gold border
-    document.setStrokeColor(GOLD)
-    document.setLineWidth(3)
-
-    document.roundRect(
-        10 * mm,
-        10 * mm,
-        width - 20 * mm,
-        height - 20 * mm,
-        6 * mm,
-        stroke=1,
-        fill=0,
-    )
-
-    # Inner border
-    document.setStrokeColor(
-        colors.HexColor("#806A32")
-    )
-    document.setLineWidth(0.8)
-
-    document.roundRect(
-        13 * mm,
-        13 * mm,
-        width - 26 * mm,
-        height - 26 * mm,
-        5 * mm,
-        stroke=1,
-        fill=0,
-    )
-
-    # --------------------------------------------------
-    # BRAND HEADER
-    # --------------------------------------------------
-
-    document.setFillColor(GOLD)
-    document.setFont("Helvetica-Bold", 25)
-
-    document.drawCentredString(
-        center_x,
-        height - 27 * mm,
-        "BEARILLY",
-    )
-
-    document.setFillColor(WHITE)
-    document.setFont("Helvetica-Bold", 9)
-
-    document.drawCentredString(
-        center_x,
-        height - 34 * mm,
-        "EDUCATIONAL COMPETITION",
-    )
-
-    document.setStrokeColor(GOLD)
-    document.setLineWidth(1)
-
-    document.line(
-        center_x - 42 * mm,
-        height - 39 * mm,
-        center_x + 42 * mm,
-        height - 39 * mm,
-    )
-
-    # --------------------------------------------------
-    # CERTIFICATE TITLE
-    # --------------------------------------------------
-
-    _draw_centered_fit(
-        document,
-        certificate_title.upper(),
-        center_x,
-        height - 50 * mm,
-        "Helvetica-Bold",
-        18,
-        minimum_size=11,
-        color=LIGHT_GOLD,
-    )
-
-    document.setFillColor(WHITE)
-    document.setFont("Helvetica", 10)
-
-    document.drawCentredString(
-        center_x,
-        height - 61 * mm,
-        "This certificate is proudly presented to",
-    )
-
-    # --------------------------------------------------
-    # STUDENT NAME
-    # --------------------------------------------------
-
-    _draw_centered_fit(
-        document,
-        student_name,
-        center_x,
-        height - 75 * mm,
-        "Helvetica-Bold",
-        24,
-        minimum_size=14,
-        color=LIGHT_GOLD,
-    )
-
-    document.setFillColor(MUTED)
-    document.setFont("Helvetica", 8.5)
-
-    document.drawCentredString(
-        center_x,
-        height - 83 * mm,
-        "In recognition of academic participation and achievement",
-    )
-
-    # --------------------------------------------------
-    # ACHIEVEMENT CALLOUT
-    # --------------------------------------------------
-
-    if information["achievement"]:
-        _draw_achievement_callout(
-            document,
-            center_x,
-            height - 93 * mm,
-            information["achievement"],
+    if not pdf_content:
+        raise FinaleServiceError(
+            "The certificate PDF could not be generated."
         )
 
-    # --------------------------------------------------
-    # ACADEMIC INFORMATION
-    # --------------------------------------------------
+    # --------------------------------------------------------
+    # PREVIEW MODE
+    # --------------------------------------------------------
 
-    left_x = 28 * mm
-    right_x = 155 * mm
-
-    row_one = height - 125 * mm
-    row_two = height - 140 * mm
-    row_three = height - 155 * mm
-
-    _draw_information_item(
-        document,
-        left_x,
-        row_one,
-        "Competition",
-        information["competition"],
-    )
-
-    _draw_information_item(
-        document,
-        right_x,
-        row_one,
-        "Examination",
-        information["examination"],
-    )
-
-    _draw_information_item(
-        document,
-        left_x,
-        row_two,
-        "Subject",
-        information["subject"],
-    )
-
-    _draw_information_item(
-        document,
-        right_x,
-        row_two,
-        "Academic Level",
-        information["academic_level"],
-    )
-
-    _draw_information_item(
-        document,
-        left_x,
-        row_three,
-        "School",
-        information["school"],
-    )
-
-    _draw_information_item(
-        document,
-        right_x,
-        row_three,
-        "Class",
-        information["class_level"],
-    )
-
-    # --------------------------------------------------
-    # AUTHENTICATION FOOTER
-    # --------------------------------------------------
-
-    document.setStrokeColor(
-        colors.HexColor("#806A32")
-    )
-    document.setLineWidth(0.8)
-
-    document.line(
-        25 * mm,
-        43 * mm,
-        width - 25 * mm,
-        43 * mm,
-    )
-
-    # Certificate number
-    document.setFillColor(WHITE)
-    document.setFont("Helvetica-Bold", 7)
-
-    document.drawString(
-        28 * mm,
-        34 * mm,
-        f"CERTIFICATE NO: {certificate.certificate_number}",
-    )
-
-    # Issue date
-    issue_date = timezone.localtime(
-        certificate.issued_at
-    ).strftime("%d %B %Y")
-
-    document.setFillColor(MUTED)
-    document.setFont("Helvetica", 7)
-
-    document.drawString(
-        28 * mm,
-        25 * mm,
-        f"DATE ISSUED: {issue_date}",
-    )
-
-    # Digital mark and authentication reference.
-    # The signature label is centered beneath its graphic.
-    _draw_unique_digital_mark(
-        document,
-        certificate,
-        105 * mm,
-        31 * mm,
-    )
-
-    # QR verification
-    document.drawImage(
-        ImageReader(qr_buffer),
-        width - 43 * mm,
-        17 * mm,
-        width=23 * mm,
-        height=23 * mm,
-        preserveAspectRatio=True,
-        mask="auto",
-    )
-
-    document.setFillColor(GOLD)
-    document.setFont("Helvetica-Bold", 6)
-
-    document.drawCentredString(
-        width - 31.5 * mm,
-        13 * mm,
-        "SCAN TO VERIFY",
-    )
-
-    # --------------------------------------------------
-    # FINALIZE PDF
-    # --------------------------------------------------
-
-    document.showPage()
-    document.save()
-
-    pdf_buffer.seek(0)
-    pdf_content = pdf_buffer.getvalue()
-
-    # Preview mode: return PDF bytes without changing the certificate.
     if not save_to_certificate:
         return pdf_content
 
-    # Official mode: preserve the existing storage workflow.
+    # --------------------------------------------------------
+    # SAVE OFFICIAL CERTIFICATE PDF
+    # --------------------------------------------------------
+
     filename = (
         f"{certificate.certificate_number}.pdf"
     )
@@ -812,10 +627,16 @@ def generate_certificate_pdf(
         save=False,
     )
 
-    certificate.save(update_fields=["file"])
+    certificate.save(
+        update_fields=["file"]
+    )
 
     return certificate
 
+
+# ============================================================
+# APPROVE COMPLETION CERTIFICATE
+# ============================================================
 
 @transaction.atomic
 def approve_completion_certificate(
@@ -887,6 +708,7 @@ def approve_completion_certificate(
     certificate.approval_status = (
         Certificate.ApprovalStatus.APPROVED
     )
+
     certificate.approved_by = administrator
     certificate.approved_at = now
     certificate.issued_at = now
@@ -902,6 +724,10 @@ def approve_completion_certificate(
 
     return generate_certificate_pdf(certificate)
 
+
+# ============================================================
+# RECOVER APPROVED CERTIFICATE PDF
+# ============================================================
 
 @transaction.atomic
 def issue_approved_certificate_pdf(
@@ -946,6 +772,7 @@ def issue_approved_certificate_pdf(
         )
 
     if certificate.examination_result is not None:
+
         result = certificate.examination_result
 
         if (
@@ -985,6 +812,7 @@ def issue_approved_certificate_pdf(
         update_fields.append("issued_at")
 
     if update_fields:
+
         certificate.save(
             update_fields=update_fields
         )
@@ -999,6 +827,10 @@ def issue_approved_certificate_pdf(
 
     return generate_certificate_pdf(certificate)
 
+
+# ============================================================
+# REJECT COMPLETION CERTIFICATE
+# ============================================================
 
 @transaction.atomic
 def reject_completion_certificate(
@@ -1038,6 +870,7 @@ def reject_completion_certificate(
     certificate.approval_status = (
         Certificate.ApprovalStatus.REJECTED
     )
+
     certificate.approved_by = administrator
     certificate.approved_at = timezone.now()
     certificate.rejection_reason = reason.strip()
@@ -1053,6 +886,10 @@ def reject_completion_certificate(
 
     return certificate
 
+
+# ============================================================
+# CREATE COMPLETION CERTIFICATE APPLICATION
+# ============================================================
 
 @transaction.atomic
 def create_completion_certificate_application(result):

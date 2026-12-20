@@ -14,7 +14,6 @@ from apps.teachers.models import (
     TeacherQuestionOption,
 )
 
-
 User = get_user_model()
 
 
@@ -71,6 +70,7 @@ class TeacherCreateSerializer(serializers.Serializer):
     first_name = serializers.CharField(max_length=150)
     last_name = serializers.CharField(max_length=150)
     email = serializers.EmailField()
+
     phone_number = serializers.CharField(
         max_length=20,
         required=False,
@@ -184,7 +184,9 @@ class TeacherCreateSerializer(serializers.Serializer):
         )
 
 
-class TeacherCompetitionAssignmentSerializer(serializers.ModelSerializer):
+class TeacherCompetitionAssignmentSerializer(
+    serializers.ModelSerializer
+):
     teacher_name = serializers.CharField(
         source="teacher.user.get_full_name",
         read_only=True,
@@ -214,7 +216,9 @@ class TeacherCompetitionAssignmentSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "assigned_at")
 
 
-class TeacherExaminationAssignmentSerializer(serializers.ModelSerializer):
+class TeacherExaminationAssignmentSerializer(
+    serializers.ModelSerializer
+):
     teacher_name = serializers.CharField(
         source="teacher.user.get_full_name",
         read_only=True,
@@ -225,6 +229,18 @@ class TeacherExaminationAssignmentSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    subject_id = serializers.IntegerField(
+        source="examination.subject_id",
+        read_only=True,
+        allow_null=True,
+    )
+
+    subject_name = serializers.CharField(
+        source="examination.subject.name",
+        read_only=True,
+        allow_null=True,
+    )
+
     class Meta:
         model = TeacherExaminationAssignment
         fields = (
@@ -233,6 +249,8 @@ class TeacherExaminationAssignmentSerializer(serializers.ModelSerializer):
             "teacher_name",
             "examination",
             "examination_title",
+            "subject_id",
+            "subject_name",
             "assigned_at",
         )
         read_only_fields = ("id", "assigned_at")
@@ -263,7 +281,18 @@ class TeacherQuestionSubmissionSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
-    # Corrected: do not specify source equal to the field name.
+    subject_id = serializers.IntegerField(
+        source="examination.subject_id",
+        read_only=True,
+        allow_null=True,
+    )
+
+    subject_name = serializers.CharField(
+        source="examination.subject.name",
+        read_only=True,
+        allow_null=True,
+    )
+
     approved_question_id = serializers.IntegerField(
         read_only=True,
         allow_null=True,
@@ -282,6 +311,8 @@ class TeacherQuestionSubmissionSerializer(serializers.ModelSerializer):
             "examination",
             "examination_title",
             "category_name",
+            "subject_id",
+            "subject_name",
             "question_text",
             "explanation",
             "difficulty",

@@ -1,4 +1,3 @@
-
 from django import forms
 from django.contrib import admin
 
@@ -6,6 +5,7 @@ from .models import (
     Competition,
     CompetitionCategory,
     CompetitionRegistration,
+    Subject,
 )
 
 
@@ -47,6 +47,38 @@ class CompetitionCategoryAdmin(admin.ModelAdmin):
 
     list_filter = ("level", "is_active", "competition")
     search_fields = ("competition__name", "level")
+
+
+@admin.register(Subject)
+class SubjectAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "competition",
+        "is_active",
+        "created_at",
+    )
+
+    list_filter = (
+        "competition",
+        "is_active",
+        "available_categories",
+    )
+
+    search_fields = (
+        "name",
+        "slug",
+        "competition__name",
+        "description",
+    )
+
+    filter_horizontal = ("available_categories",)
+
+    readonly_fields = (
+        "created_at",
+        "updated_at",
+    )
+
+    ordering = ("competition__name", "name")
 
 
 class CompetitionRegistrationAdminForm(forms.ModelForm):

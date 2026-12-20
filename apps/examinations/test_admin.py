@@ -6,7 +6,11 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
-from apps.competition.models import Competition, CompetitionCategory
+from apps.competition.models import (
+    Competition,
+    CompetitionCategory,
+    Subject,
+)
 from apps.examinations.models import Examination
 
 
@@ -52,8 +56,19 @@ class AdminExaminationAPITests(TestCase):
             is_active=True,
         )
 
+        self.subject = Subject.objects.create(
+            competition=self.competition,
+            name="Mathematics",
+            slug="mathematics",
+            description="Mathematics test subject.",
+            is_active=True,
+        )
+
+        self.subject.available_categories.add(self.category)
+
         self.examination = Examination.objects.create(
             competition_category=self.category,
+            subject=self.subject,
             title="Administrator Test Examination",
             description="Test examination.",
             total_questions=40,
@@ -68,6 +83,7 @@ class AdminExaminationAPITests(TestCase):
         response = self.client.get(
             "/api/v1/examinations/admin/examinations/"
         )
+
         self.assertEqual(response.status_code, 401)
 
     def test_student_cannot_access_admin_examinations(self):
@@ -102,6 +118,7 @@ class AdminExaminationAPITests(TestCase):
                 "title": "New Mathematics Examination",
                 "description": "Created through the admin API.",
                 "competition_category": self.category.id,
+                "subject": self.subject.id,
                 "total_questions": 40,
                 "duration_minutes": 60,
                 "randomize_questions": True,
@@ -112,11 +129,19 @@ class AdminExaminationAPITests(TestCase):
             format="json",
         )
 
-        self.assertEqual(response.status_code, 201)
-        self.assertTrue(
-            Examination.objects.filter(
-                title="New Mathematics Examination"
-            ).exists()
+        self.assertEqual(
+            response.status_code,
+            201,
+            response.data,
+        )
+
+        created_examination = Examination.objects.get(
+            title="New Mathematics Examination"
+        )
+
+        self.assertEqual(
+            created_examination.subject,
+            self.subject,
         )
 
     def test_admin_can_create_question_and_options(self):
@@ -126,6 +151,7 @@ class AdminExaminationAPITests(TestCase):
             "/api/v1/examinations/admin/questions/",
             {
                 "category": self.category.id,
+                "subject": self.subject.id,
                 "question_text": "What is 2 + 2?",
                 "explanation": "Two plus two equals four.",
                 "difficulty": "EASY",
@@ -135,7 +161,11 @@ class AdminExaminationAPITests(TestCase):
             format="json",
         )
 
-        self.assertEqual(question_response.status_code, 201)
+        self.assertEqual(
+            question_response.status_code,
+            201,
+            question_response.data,
+        )
 
         question_id = question_response.data["id"]
 
@@ -150,7 +180,11 @@ class AdminExaminationAPITests(TestCase):
             format="json",
         )
 
-        self.assertEqual(first_option.status_code, 201)
+        self.assertEqual(
+            first_option.status_code,
+            201,
+            first_option.data,
+        )
 
         second_option = self.client.post(
             "/api/v1/examinations/admin/options/",
@@ -163,7 +197,11 @@ class AdminExaminationAPITests(TestCase):
             format="json",
         )
 
-        self.assertEqual(second_option.status_code, 201)
+        self.assertEqual(
+            second_option.status_code,
+            201,
+            second_option.data,
+        )
 
     def test_admin_can_list_question_bank(self):
         self.authenticate_admin()

@@ -3631,3 +3631,162 @@ input:focus-visible {
   }
 }
 
+
+/* =========================================
+   BEARILLY STUDENT DASHBOARD - FOREST & GOLD
+   UTF-8 safe colour refresh
+========================================= */
+
+/* LIGHT THEME */
+.bearilly-app .portal-page {
+  background: #F4F7F1;
+  color: #263D32;
+}
+
+.bearilly-app .portal-page-heading,
+.bearilly-app .student-command-centre,
+.bearilly-app .student-overview-card,
+.bearilly-app .student-next-action,
+.bearilly-app .stage-tracker,
+.bearilly-app .portal-card-grid .dashboard-section {
+  background-color: #FFFFFF;
+  border-color: #DCE7DD;
+  color: #263D32;
+}
+
+.bearilly-app .portal-heading-copy h1,
+.bearilly-app .student-progress-heading h2,
+.bearilly-app .stage-tracker-heading h2,
+.bearilly-app .stage-list li strong,
+.bearilly-app .portal-card-grid .dashboard-section h2 {
+  color: #174B3A;
+}
+
+.bearilly-app .portal-heading-copy p,
+.bearilly-app .stage-tracker-heading p,
+.bearilly-app .stage-list li small {
+  color: #64756B;
+}
+
+.bearilly-app .portal-page .competition-id {
+  background: #EDF4ED;
+  border-color: #D2E2D5;
+  color: #174B3A;
+}
+
+.bearilly-app .stage-list li {
+  background: #F8FAF7;
+  border-color: #DCE7DD;
+  color: #40574A;
+}
+
+.bearilly-app .stage-list li.active {
+  background: #FFF7E5;
+  border-color: #D6A944;
+  color: #684D16;
+}
+
+.bearilly-app .stage-list li.complete {
+  background: #E8F4EC;
+  border-color: #9CC9AC;
+  color: #17633F;
+}
+
+.bearilly-app .finale-status-card {
+  background: #FFF8E8;
+  border-color: #D6A944;
+  color: #654D1C;
+}
+
+.bearilly-app .portal-notifications li {
+  background: #F8FAF7;
+  border-color: #DCE7DD;
+  color: #40574A;
+}
+
+.bearilly-app .portal-notifications li.unread {
+  background: #FFF7E5;
+  border-color: #D6A944;
+}
+
+.bearilly-app .student-next-action {
+  border-left: 4px solid #D6A944;
+  box-shadow: 0 5px 18px rgba(23, 75, 58, 0.06);
+}
+
+/* DARK THEME */
+.bearilly-app[data-theme="dark"] .portal-page {
+  background: #101D18;
+  color: #E8F1E9;
+}
+
+.bearilly-app[data-theme="dark"] .portal-page-heading,
+.bearilly-app[data-theme="dark"] .student-command-centre,
+.bearilly-app[data-theme="dark"] .student-overview-card,
+.bearilly-app[data-theme="dark"] .student-next-action,
+.bearilly-app[data-theme="dark"] .stage-tracker,
+.bearilly-app[data-theme="dark"] .portal-card-grid .dashboard-section {
+  background-color: #192B23;
+  border-color: #345344;
+  color: #E8F1E9;
+}
+
+.bearilly-app[data-theme="dark"] .portal-heading-copy h1,
+.bearilly-app[data-theme="dark"] .student-progress-heading h2,
+.bearilly-app[data-theme="dark"] .stage-tracker-heading h2,
+.bearilly-app[data-theme="dark"] .stage-list li strong,
+.bearilly-app[data-theme="dark"] .portal-card-grid .dashboard-section h2 {
+  color: #E8F1E9;
+}
+
+.bearilly-app[data-theme="dark"] .portal-heading-copy p,
+.bearilly-app[data-theme="dark"] .stage-tracker-heading p,
+.bearilly-app[data-theme="dark"] .stage-list li small {
+  color: #A9BCAF;
+}
+
+.bearilly-app[data-theme="dark"] .portal-page .competition-id {
+  background: #243B30;
+  border-color: #456B55;
+  color: #E4BD62;
+}
+
+.bearilly-app[data-theme="dark"] .stage-list li {
+  background: #20352A;
+  border-color: #345344;
+  color: #D7E5D9;
+}
+
+.bearilly-app[data-theme="dark"] .stage-list li.active {
+  background: #3D3420;
+  border-color: #E4BD62;
+  color: #FFE8AC;
+}
+
+.bearilly-app[data-theme="dark"] .stage-list li.complete {
+  background: #214331;
+  border-color: #3F815B;
+  color: #C1E8CE;
+}
+
+.bearilly-app[data-theme="dark"] .finale-status-card {
+  background: #3A321F;
+  border-color: #CBA34A;
+  color: #FFE8AC;
+}
+
+.bearilly-app[data-theme="dark"] .portal-notifications li {
+  background: #20352A;
+  border-color: #345344;
+  color: #D7E5D9;
+}
+
+.bearilly-app[data-theme="dark"] .portal-notifications li.unread {
+  background: #3A321F;
+  border-color: #CBA34A;
+}
+
+.bearilly-app[data-theme="dark"] .student-next-action {
+  border-left: 4px solid #E4BD62;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.18);
+}

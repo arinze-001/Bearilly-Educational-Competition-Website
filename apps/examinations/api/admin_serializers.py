@@ -1,7 +1,6 @@
-
 from rest_framework import serializers
 
-from apps.competition.models import CompetitionCategory
+from apps.competition.models import CompetitionCategory, Subject
 from apps.examinations.models import (
     Examination,
     Question,
@@ -19,6 +18,18 @@ class AdminExaminationSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(
         source="competition_category.get_level_display",
         read_only=True,
+    )
+
+    subject = serializers.PrimaryKeyRelatedField(
+        queryset=Subject.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+    )
+
+    subject_name = serializers.CharField(
+        source="subject.name",
+        read_only=True,
+        allow_null=True,
     )
 
     pass_mark_percentage = serializers.DecimalField(
@@ -41,6 +52,8 @@ class AdminExaminationSerializer(serializers.ModelSerializer):
             "competition_category",
             "competition_name",
             "category_name",
+            "subject",
+            "subject_name",
             "total_questions",
             "duration_minutes",
             "randomize_questions",
@@ -55,10 +68,57 @@ class AdminExaminationSerializer(serializers.ModelSerializer):
             "id",
             "competition_name",
             "category_name",
+            "subject_name",
             "pass_mark_percentage",
             "created_at",
             "updated_at",
         )
+
+    def validate(self, attrs):
+        category = attrs.get(
+            "competition_category",
+            getattr(self.instance, "competition_category", None),
+        )
+
+        subject = attrs.get(
+            "subject",
+            getattr(self.instance, "subject", None),
+        )
+
+        if self.instance is None and subject is None:
+            raise serializers.ValidationError({
+                "subject": "Select a subject for this examination."
+            })
+
+        if (
+            self.instance
+            and self.instance.subject_id
+            and subject is None
+        ):
+            raise serializers.ValidationError({
+                "subject": "An assigned examination subject cannot be removed."
+            })
+
+        if subject and category:
+            if subject.competition_id != category.competition_id:
+                raise serializers.ValidationError({
+                    "subject": (
+                        "The selected subject does not belong "
+                        "to this competition."
+                    )
+                })
+
+            if not subject.available_categories.filter(
+                pk=category.pk
+            ).exists():
+                raise serializers.ValidationError({
+                    "subject": (
+                        "This subject is not available for the "
+                        "selected school division."
+                    )
+                })
+
+        return attrs
 
     def validate_total_questions(self, value):
         if value < 1:
@@ -88,6 +148,18 @@ class AdminQuestionSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    subject = serializers.PrimaryKeyRelatedField(
+        queryset=Subject.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+    )
+
+    subject_name = serializers.CharField(
+        source="subject.name",
+        read_only=True,
+        allow_null=True,
+    )
+
     options_count = serializers.IntegerField(
         source="options.count",
         read_only=True,
@@ -99,6 +171,8 @@ class AdminQuestionSerializer(serializers.ModelSerializer):
             "id",
             "category",
             "category_name",
+            "subject",
+            "subject_name",
             "question_text",
             "explanation",
             "difficulty",
@@ -111,10 +185,57 @@ class AdminQuestionSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "category_name",
+            "subject_name",
             "options_count",
             "created_at",
             "updated_at",
         )
+
+    def validate(self, attrs):
+        category = attrs.get(
+            "category",
+            getattr(self.instance, "category", None),
+        )
+
+        subject = attrs.get(
+            "subject",
+            getattr(self.instance, "subject", None),
+        )
+
+        if self.instance is None and subject is None:
+            raise serializers.ValidationError({
+                "subject": "Select a subject for this question."
+            })
+
+        if (
+            self.instance
+            and self.instance.subject_id
+            and subject is None
+        ):
+            raise serializers.ValidationError({
+                "subject": "An assigned question subject cannot be removed."
+            })
+
+        if subject and category:
+            if subject.competition_id != category.competition_id:
+                raise serializers.ValidationError({
+                    "subject": (
+                        "The selected subject does not belong "
+                        "to this competition."
+                    )
+                })
+
+            if not subject.available_categories.filter(
+                pk=category.pk
+            ).exists():
+                raise serializers.ValidationError({
+                    "subject": (
+                        "This subject is not available for the "
+                        "selected school division."
+                    )
+                })
+
+        return attrs
 
     def validate_category(self, value):
         if not value.is_active:

@@ -251,12 +251,14 @@ class TeacherExaminationAssignmentListView(APIView):
             ).select_related(
                 "teacher__user",
                 "examination",
+                "examination__subject",
             )
 
         elif is_administrator(request.user):
             assignments = TeacherExaminationAssignment.objects.all().select_related(
                 "teacher__user",
                 "examination",
+                "examination__subject",
             )
 
         else:
@@ -329,6 +331,7 @@ class TeacherQuestionSubmissionListCreateView(APIView):
         submissions = submissions.select_related(
             "teacher__user",
             "examination__competition_category",
+            "examination__subject",
             "approved_question",
         ).prefetch_related("options")
 
@@ -366,12 +369,11 @@ class TeacherQuestionSubmissionDetailView(APIView):
         queryset = TeacherQuestionSubmission.objects.select_related(
             "teacher__user",
             "examination",
+            "examination__subject",
             "approved_question",
         ).prefetch_related("options")
 
         if request.user.role == "TEACHER":
-            # Restrict the lookup itself to the logged-in teacher.
-            # Another teacher's submission therefore returns HTTP 404.
             return get_object_or_404(
                 queryset,
                 pk=pk,
@@ -438,7 +440,8 @@ class TeacherQuestionSubmissionSubmitView(APIView):
 
         submission = get_object_or_404(
             TeacherQuestionSubmission.objects.select_related(
-                "examination__competition_category"
+                "examination__competition_category",
+                "examination__subject",
             ).prefetch_related("options"),
             pk=pk,
             teacher=teacher,
@@ -452,7 +455,6 @@ class TeacherQuestionSubmissionSubmitView(APIView):
                 "Only draft or rejected submissions can be submitted."
             )
 
-        # Recheck assignment when submitting, not only when creating.
         has_examination_assignment = (
             TeacherExaminationAssignment.objects.filter(
                 teacher=teacher,
@@ -508,6 +510,7 @@ class AdminQuestionSubmissionReviewView(APIView):
         submission = get_object_or_404(
             TeacherQuestionSubmission.objects.select_for_update().select_related(
                 "examination__competition_category",
+                "examination__subject",
                 "teacher",
             ).prefetch_related("options"),
             pk=pk,
@@ -534,6 +537,8 @@ class AdminQuestionSubmissionReviewView(APIView):
             })
 
         if decision == "APPROVE":
+            examination = submission.examination
+
             options = list(submission.options.all())
 
             if not 2 <= len(options) <= 5:
@@ -547,7 +552,8 @@ class AdminQuestionSubmissionReviewView(APIView):
                 )
 
             official_question = Question.objects.create(
-                category=submission.examination.competition_category,
+                category=examination.competition_category,
+                subject=examination.subject,
                 question_text=submission.question_text,
                 explanation=submission.explanation,
                 difficulty=submission.difficulty,

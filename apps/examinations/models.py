@@ -9,6 +9,14 @@ class Examination(models.Model):
         related_name="examinations",
     )
 
+    subject = models.ForeignKey(
+        "competition.Subject",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="examinations",
+    )
+
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
 
@@ -101,6 +109,14 @@ class Question(models.Model):
     category = models.ForeignKey(
         "competition.CompetitionCategory",
         on_delete=models.CASCADE,
+        related_name="questions",
+    )
+
+    subject = models.ForeignKey(
+        "competition.Subject",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="questions",
     )
 

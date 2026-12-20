@@ -1,3 +1,4 @@
+
 const API_BASE_URL = (
   import.meta.env.VITE_API_URL ||
   import.meta.env.REACT_APP_API_URL ||
@@ -207,6 +208,24 @@ export function submitExamination(examId, answers) {
     method: "POST",
     body: { answers },
   });
+}
+
+// STUDENT CERTIFICATES
+export function getMyCertificates() {
+  return request("/certificates/my/");
+}
+
+export function getMyCertificateBlob(certificateId) {
+  return request(`/certificates/my/${certificateId}/download/`)
+    .then((data) => data);
+}
+
+export function downloadMyCertificateBlob(certificateId) {
+  return requestBlob(`/certificates/my/${certificateId}/download/`);
+}
+
+export function getCertificateVerificationUrl(reference) {
+  return `${API_BASE_URL}/certificates/verify/${encodeURIComponent(reference)}/`;
 }
 
 export function getPrizes() {

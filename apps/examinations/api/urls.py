@@ -7,6 +7,7 @@ from apps.examinations.api.views import (
     ExaminationAttemptDetailView,
     SaveExaminationAnswerView,
     SubmitExaminationView,
+    ExaminationAttemptListView,
 )
 
 from apps.examinations.api.admin_views import (
@@ -19,14 +20,11 @@ from apps.examinations.api.admin_views import (
     AdminExaminationAttemptListView,
 )
 
-from apps.core.api.views import ExamAttemptListView
-
-
 urlpatterns = [
     # Student examination endpoints
     path("", AvailableExaminationListView.as_view(), name="available-examinations"),
     path("<int:examination_id>/start/", StartExaminationView.as_view(), name="start-examination"),
-    path("attempts/", ExamAttemptListView.as_view(), name="exam-attempt-list"),
+    path("attempts/", ExaminationAttemptListView.as_view(), name="exam-attempt-list"),
     path("attempts/<int:pk>/", ExaminationAttemptDetailView.as_view(), name="examination-attempt-detail"),
     path("answers/save/", SaveExaminationAnswerView.as_view(), name="save-examination-answer"),
     path("attempts/<int:attempt_id>/submit/", SubmitExaminationView.as_view(), name="submit-examination"),

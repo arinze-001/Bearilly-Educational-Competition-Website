@@ -25,10 +25,20 @@ def format_competition_datetime(value):
 
 @transaction.atomic
 def create_examination_attempt(examination_id, user):
-    examination = Examination.objects.select_for_update().filter(
-        id=examination_id,
-        is_published=True,
-    ).first()
+    examination = (
+        Examination.objects
+        .select_for_update()
+        .select_related(
+            "subject",
+            "competition_category",
+            "competition_category__competition",
+        )
+        .filter(
+            id=examination_id,
+            is_published=True,
+        )
+        .first()
+    )
 
     if examination is None:
         raise ValueError("Examination not found or not published.")
@@ -93,10 +103,50 @@ def create_examination_attempt(examination_id, user):
             "An approved competition registration is required."
         )
 
+    # SUBJECT-AWARE QUESTION SELECTION
+    #
+    # Each examination must select questions from its own subject
+    # and school division.
+    #
+    # Subjectless examinations are supported temporarily for existing
+    # legacy test records while the Mathematics data migration is prepared.
+
+    if examination.subject_id:
+        subject = examination.subject
+
+        if not subject.is_active:
+            raise ValueError(
+                "This examination subject is currently inactive."
+            )
+
+        if subject.competition_id != competition.id:
+            raise ValueError(
+                "The examination subject does not belong "
+                "to this competition."
+            )
+
+        if not subject.available_categories.filter(
+            pk=category.pk
+        ).exists():
+            raise ValueError(
+                "This subject is not available for this school division."
+            )
+
+        question_queryset = category.questions.filter(
+            is_active=True,
+            subject_id=examination.subject_id,
+        )
+
+    else:
+        # Temporary backward compatibility for existing test examinations.
+        # These examinations can only use questions without a subject.
+        question_queryset = category.questions.filter(
+            is_active=True,
+            subject__isnull=True,
+        )
+
     questions = list(
-        category.questions.filter(
-            is_active=True
-        ).prefetch_related("options")
+        question_queryset.prefetch_related("options")
     )
 
     if len(questions) < examination.total_questions:
@@ -112,7 +162,7 @@ def create_examination_attempt(examination_id, user):
     selected_questions = questions[:examination.total_questions]
 
     for question in selected_questions:
-        if question.options.count() < 2:
+        if len(question.options.all()) < 2:
             raise ValueError(
                 f"Question {question.id} must have at least two answer options."
             )

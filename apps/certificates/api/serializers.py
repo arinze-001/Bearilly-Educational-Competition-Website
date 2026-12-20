@@ -1,4 +1,5 @@
-﻿from rest_framework import serializers
+﻿
+from rest_framework import serializers
 
 from apps.finale.models import Certificate
 
@@ -51,6 +52,13 @@ class StudentCertificateSerializer(serializers.ModelSerializer):
         source="get_approval_status_display",
         read_only=True,
     )
+    examination_title = serializers.SerializerMethodField()
+    competition_name = serializers.SerializerMethodField()
+    category_name = serializers.SerializerMethodField()
+    percentage = serializers.SerializerMethodField()
+    marks_obtained = serializers.SerializerMethodField()
+    total_marks = serializers.SerializerMethodField()
+    award_title = serializers.SerializerMethodField()
 
     class Meta:
         model = Certificate
@@ -62,11 +70,70 @@ class StudentCertificateSerializer(serializers.ModelSerializer):
             "certificate_type_display",
             "approval_status",
             "approval_status_display",
-            "rejection_reason",
             "issued_at",
             "is_valid",
+            "examination_title",
+            "competition_name",
+            "category_name",
+            "percentage",
+            "marks_obtained",
+            "total_marks",
+            "award_title",
         ]
         read_only_fields = fields
+
+    def get_examination_title(self, obj):
+        if not obj.examination_result_id:
+            return ""
+
+        result = obj.examination_result
+
+        if not result.attempt_id:
+            return ""
+
+        return result.attempt.examination.title
+
+    def get_competition_name(self, obj):
+        if obj.examination_result_id:
+            return str(obj.examination_result.competition)
+
+        if obj.winner_id:
+            return str(obj.winner.competition)
+
+        return ""
+
+    def get_category_name(self, obj):
+        if obj.examination_result_id:
+            return str(obj.examination_result.category)
+
+        if obj.winner_id:
+            return str(obj.winner.finalist.category)
+
+        return ""
+
+    def get_percentage(self, obj):
+        if obj.examination_result_id:
+            return obj.examination_result.percentage
+
+        return None
+
+    def get_marks_obtained(self, obj):
+        if obj.examination_result_id:
+            return obj.examination_result.marks_obtained
+
+        return None
+
+    def get_total_marks(self, obj):
+        if obj.examination_result_id:
+            return obj.examination_result.total_marks
+
+        return None
+
+    def get_award_title(self, obj):
+        if obj.winner_id:
+            return obj.winner.award_title
+
+        return ""
 
 
 class CertificateRejectionSerializer(serializers.Serializer):
@@ -93,6 +160,7 @@ class PublicCertificateVerificationSerializer(serializers.ModelSerializer):
             "is_valid",
         ]
         read_only_fields = fields
+
 
 class EligibleExamResultSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)

@@ -1,4 +1,6 @@
-﻿import { useCallback, useEffect, useMemo, useState } from "react";
+﻿
+import { useCallback, useEffect, useMemo, useState } from "react";
+import StudentCertificateCentre from "./StudentCertificateCentre.jsx";
 import {
   claimPrize,
   getExaminationAttempts,
@@ -22,6 +24,103 @@ const STAGES = [
 
 function getList(data) {
   return Array.isArray(data) ? data : data?.results || [];
+}
+
+function normalizeCategory(value) {
+  return String(value ?? "")
+    .split("(")[0]
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function matchesStudentCategory(
+  exam,
+  user,
+  studentDetails,
+  competitionCategories
+) {
+  const studentCategoryValue =
+    studentDetails?.competition_category ??
+    user?.competition_category;
+
+  const categoryOption = competitionCategories.find(
+    (category) =>
+      String(category.value) === String(studentCategoryValue)
+  );
+
+  const studentCategoryIds = [
+    studentDetails?.competition_category,
+    user?.competition_category,
+  ].filter(
+    (value) =>
+      value !== null &&
+      value !== undefined &&
+      String(value).trim() !== "" &&
+      !Number.isNaN(Number(value))
+  );
+
+  const examCategoryId = exam.competition_category;
+
+  const idMatches =
+    examCategoryId !== null &&
+    examCategoryId !== undefined &&
+    studentCategoryIds.some(
+      (value) => Number(value) === Number(examCategoryId)
+    );
+
+  const examCategoryName = normalizeCategory(exam.category_name);
+
+  const studentCategoryNames = [
+    categoryOption?.label,
+    studentDetails?.academic_category,
+    studentDetails?.category_name,
+    user?.academic_category,
+    user?.academic_category_display,
+    user?.competition_category_name,
+    user?.category_name,
+  ]
+    .map(normalizeCategory)
+    .filter(Boolean);
+
+  const nameMatches =
+    examCategoryName &&
+    studentCategoryNames.includes(examCategoryName);
+
+  return Boolean(idMatches || nameMatches);
+}
+
+function getAttemptResult(attempt) {
+  if (!attempt) return null;
+
+  const marks = attempt.marks_obtained ?? attempt.score;
+  const totalMarks = attempt.total_marks;
+
+  let percentage = attempt.percentage;
+
+  if (
+    (percentage === null || percentage === undefined) &&
+    marks !== null &&
+    marks !== undefined &&
+    totalMarks !== null &&
+    Number(totalMarks) > 0
+  ) {
+    percentage = (Number(marks) / Number(totalMarks)) * 100;
+  }
+
+  const passed = attempt.is_passed ?? attempt.passed;
+
+  return {
+    marks,
+    totalMarks,
+    percentage:
+      percentage !== null && percentage !== undefined
+        ? Number(percentage)
+        : null,
+    passed,
+    status: attempt.status,
+  };
 }
 
 function DashboardCard({ title, children, className = "" }) {
@@ -81,107 +180,107 @@ export default function StudentDashboard({
   const [claimingPrize, setClaimingPrize] = useState(null);
   const [readingNotification, setReadingNotification] = useState(null);
 
+  // Each dashboard section loads independently.
+  // A failed optional endpoint cannot block examination results.
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError("");
 
-    try {
-      const [
-        examData,
-        attemptData,
-        prizeData,
-        videoData,
-        productData,
-        orderRequestData,
-        notificationData,
-      ] = await Promise.all([
-        getExaminations(),
-        getExaminationAttempts(),
-        getPrizes(),
-        getVideoSubmissions(),
-        getMyProducts(),
-        getMyProductOrderRequests(),
-        getNotifications(),
-      ]);
+    const results = await Promise.allSettled([
+      getExaminations(),
+      getExaminationAttempts(),
+      getPrizes(),
+      getVideoSubmissions(),
+      getMyProducts(),
+      getMyProductOrderRequests(),
+      getNotifications(),
+    ]);
 
-      setExams(getList(examData));
-      setAttempts(getList(attemptData));
-      setPrizes(getList(prizeData));
-      setVideos(
-        getList(videoData).sort((left, right) => right.id - left.id)
+    const [
+      examResult,
+      attemptResult,
+      prizeResult,
+      videoResult,
+      productResult,
+      orderRequestResult,
+      notificationResult,
+    ] = results;
+
+    const getSuccessfulData = (result) =>
+      result.status === "fulfilled" ? result.value : [];
+
+    setExams(getList(getSuccessfulData(examResult)));
+    setAttempts(getList(getSuccessfulData(attemptResult)));
+    setPrizes(getList(getSuccessfulData(prizeResult)));
+
+    setVideos(
+      getList(getSuccessfulData(videoResult)).sort(
+        (left, right) => right.id - left.id
+      )
+    );
+
+    setProducts(getList(getSuccessfulData(productResult)));
+
+    setProductOrderRequests(
+      getList(getSuccessfulData(orderRequestResult))
+    );
+
+    setNotifications(
+      getList(getSuccessfulData(notificationResult))
+    );
+
+    // Only failures in the two essential examination requests
+    // produce a main dashboard loading error.
+    const coreErrors = [examResult, attemptResult]
+      .filter((result) => result.status === "rejected")
+      .map(
+        (result) =>
+          result.reason?.message ||
+          "Unable to load examination information."
       );
-      setProducts(getList(productData));
-      setProductOrderRequests(getList(orderRequestData));
-      setNotifications(getList(notificationData));
-    } catch (loadError) {
-      setError(loadError.message || "Unable to load your dashboard.");
-    } finally {
-      setLoading(false);
+
+    if (coreErrors.length > 0) {
+      setError(coreErrors.join(" "));
     }
+
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadInitialDashboard() {
-      try {
-        const [
-          examData,
-          attemptData,
-          prizeData,
-          videoData,
-          productData,
-          orderRequestData,
-          notificationData,
-        ] = await Promise.all([
-          getExaminations(),
-          getExaminationAttempts(),
-          getPrizes(),
-          getVideoSubmissions(),
-          getMyProducts(),
-          getMyProductOrderRequests(),
-          getNotifications(),
-        ]);
-
-        if (!active) return;
-
-        setExams(getList(examData));
-        setAttempts(getList(attemptData));
-        setPrizes(getList(prizeData));
-        setVideos(
-          getList(videoData).sort((left, right) => right.id - left.id)
-        );
-        setProducts(getList(productData));
-        setProductOrderRequests(getList(orderRequestData));
-        setNotifications(getList(notificationData));
-      } catch (loadError) {
-        if (active) {
-          setError(loadError.message || "Unable to load your dashboard.");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    void loadInitialDashboard();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    void loadDashboard();
+  }, [loadDashboard]);
 
   const matchingExams = useMemo(
     () =>
-      exams.filter(
-        (exam) => exam.academic_category === user?.academic_category
+      exams.filter((exam) =>
+        matchesStudentCategory(
+          exam,
+          user,
+          studentDetails,
+          competitionCategories
+        )
       ),
-    [exams, user?.academic_category]
+    [exams, user, studentDetails, competitionCategories]
   );
 
-  const attemptsByExam = useMemo(
-    () => new Map(attempts.map((attempt) => [Number(attempt.exam), attempt])),
-    [attempts]
-  );
+  const attemptsByExam = useMemo(() => {
+    const result = new Map();
+
+    attempts.forEach((attempt) => {
+      const examinationId = Number(
+        attempt.examination ?? attempt.exam
+      );
+
+      if (
+        Number.isFinite(examinationId) &&
+        !result.has(examinationId)
+      ) {
+        result.set(examinationId, attempt);
+      }
+    });
+
+    return result;
+  }, [attempts]);
 
   const stage = Number(user?.current_stage || 1);
 
@@ -278,7 +377,9 @@ export default function StudentDashboard({
       const updated = await markNotificationRead(notification.id);
 
       setNotifications((current) =>
-        current.map((item) => (item.id === updated.id ? updated : item))
+        current.map((item) =>
+          item.id === updated.id ? updated : item
+        )
       );
     } catch (readError) {
       setError(readError.message || "Unable to update this notification.");
@@ -314,6 +415,7 @@ export default function StudentDashboard({
       </div>
 
       <ProfilePictureSettings user={user} onUpdated={onUserUpdate} />
+      <StudentCertificateCentre />
 
       {error && <div className="alert alert-error">{error}</div>}
 
@@ -391,19 +493,37 @@ export default function StudentDashboard({
           ) : matchingExams.length ? (
             matchingExams.map((exam) => {
               const attempt = attemptsByExam.get(Number(exam.id));
+              const result = getAttemptResult(attempt);
 
               return (
                 <div className="dashboard-exam-entry" key={exam.id}>
-                  <strong>{exam.subject}</strong>
+                  <strong>{exam.title || exam.subject || "Examination"}</strong>
+
                   <span>
-                    {exam.questions.length} questions ·{" "}
-                    {exam.duration_minutes} min
+                    {exam.total_questions ??
+                      exam.questions?.length ??
+                      "—"}{" "}
+                    questions · {exam.duration_minutes} min
                   </span>
 
-                  {attempt && (
+                  {result && (
                     <span>
-                      Result: {attempt.score}% -{" "}
-                      {attempt.passed ? "Passed" : "Not passed"}
+                      Result:{" "}
+                      {result.percentage !== null
+                        ? `${result.percentage.toFixed(2)}%`
+                        : "Awaiting result"}
+                      {" - "}
+                      {result.passed === true
+                        ? "Passed"
+                        : result.passed === false
+                          ? "Not passed"
+                          : "Under review"}
+                      {result.marks !== null &&
+                        result.marks !== undefined &&
+                        result.totalMarks !== null &&
+                        result.totalMarks !== undefined && (
+                          <> ({result.marks}/{result.totalMarks} marks)</>
+                        )}
                     </span>
                   )}
 
@@ -729,7 +849,8 @@ export default function StudentDashboard({
                 <strong>Category:</strong>{" "}
                 {competitionCategories.find(
                   (category) =>
-                    category.value === studentDetails.competition_category
+                    String(category.value) ===
+                    String(studentDetails.competition_category)
                 )?.label || studentDetails.competition_category}
               </p>
 

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { getPrizes } from "./api.js";
 
@@ -54,15 +55,19 @@ export default function PublicHome({ onNavigate }) {
 
   useEffect(() => {
     let active = true;
+
     getPrizes()
       .then((data) => {
-        if (active) setPrizes(Array.isArray(data) ? data : data?.results || []);
+        if (active) {
+          setPrizes(Array.isArray(data) ? data : data?.results || []);
+        }
       })
       .catch((error) => {
         if (active) {
           setPrizeError(error.message || "Unable to load prize information.");
         }
       });
+
     return () => {
       active = false;
     };
@@ -101,6 +106,7 @@ export default function PublicHome({ onNavigate }) {
             <span>✓</span> For students from Primary 3 through SS3
           </p>
         </div>
+
         <div className="hero-visual" aria-hidden="true">
           <div className="hero-decoration decoration-one" />
           <div className="hero-decoration decoration-two" />
@@ -127,6 +133,7 @@ export default function PublicHome({ onNavigate }) {
             stage.
           </p>
         </div>
+
         <div className="portal-stage-cards">
           {STAGES.map((stage) => (
             <article className="portal-card" key={stage.number}>
@@ -147,6 +154,7 @@ export default function PublicHome({ onNavigate }) {
             groups students by academic category so activities fit their class.
           </p>
         </div>
+
         <div className="eligibility-badges">
           <span>Primary</span>
           <span>Junior Secondary</span>
@@ -158,9 +166,13 @@ export default function PublicHome({ onNavigate }) {
         <div className="portal-section-heading">
           <span className="eyebrow">REWARDS</span>
           <h2>Prizes to celebrate your progress</h2>
-          <p>See available rewards in your dashboard as you unlock each stage.</p>
+          <p>
+            See available rewards in your dashboard as you unlock each stage.
+          </p>
         </div>
+
         {prizeError && <div className="alert alert-error">{prizeError}</div>}
+
         {prizes.length ? (
           <div className="portal-card-grid">
             {prizes.map((prize) => (
@@ -184,6 +196,7 @@ export default function PublicHome({ onNavigate }) {
           <span className="eyebrow">NEED TO KNOW?</span>
           <h2>Frequently asked questions</h2>
         </div>
+
         <div className="portal-faq-list">
           {FAQS.map((item) => (
             <details key={item.question}>

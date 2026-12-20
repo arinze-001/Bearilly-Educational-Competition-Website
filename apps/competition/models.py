@@ -1,5 +1,6 @@
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -65,6 +66,61 @@ class CompetitionCategory(models.Model):
 
     def __str__(self):
         return f"{self.competition.name} - {self.get_level_display()}"
+
+
+class Subject(models.Model):
+    competition = models.ForeignKey(
+        Competition,
+        on_delete=models.CASCADE,
+        related_name="subjects",
+    )
+
+    name = models.CharField(max_length=150)
+    slug = models.SlugField(max_length=170)
+    description = models.TextField(blank=True)
+
+    available_categories = models.ManyToManyField(
+        CompetitionCategory,
+        blank=True,
+        related_name="available_subjects",
+    )
+
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("name",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("competition", "name"),
+                name="unique_subject_name_per_competition",
+            ),
+            models.UniqueConstraint(
+                fields=("competition", "slug"),
+                name="unique_subject_slug_per_competition",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        if self.pk and self.competition_id:
+            invalid_categories = self.available_categories.exclude(
+                competition_id=self.competition_id
+            )
+
+            if invalid_categories.exists():
+                raise ValidationError({
+                    "available_categories": (
+                        "All selected categories must belong "
+                        "to this subject's competition."
+                    )
+                })
+
+    def __str__(self):
+        return f"{self.name} - {self.competition.name}"
 
 
 class CompetitionRegistration(models.Model):

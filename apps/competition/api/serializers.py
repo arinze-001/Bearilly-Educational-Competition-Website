@@ -5,13 +5,33 @@ from apps.competition.models import (
     Competition,
     CompetitionCategory,
     CompetitionRegistration,
+    Subject,
 )
 from apps.students.models import StudentProfile
+
+
+class SubjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Subject
+        fields = [
+            "id",
+            "name",
+            "slug",
+            "description",
+            "is_active",
+        ]
+        read_only_fields = ["id"]
 
 
 class CompetitionCategorySerializer(serializers.ModelSerializer):
     level_display = serializers.CharField(
         source="get_level_display",
+        read_only=True,
+    )
+
+    subjects = SubjectSerializer(
+        source="available_subjects",
+        many=True,
         read_only=True,
     )
 
@@ -26,6 +46,7 @@ class CompetitionCategorySerializer(serializers.ModelSerializer):
             "examination_duration_minutes",
             "pass_mark_percentage",
             "is_active",
+            "subjects",
         ]
         read_only_fields = ["id"]
 
@@ -35,6 +56,7 @@ class CompetitionSerializer(serializers.ModelSerializer):
         many=True,
         read_only=True,
     )
+
     status_display = serializers.CharField(
         source="get_status_display",
         read_only=True,
@@ -58,6 +80,7 @@ class CompetitionSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
         read_only_fields = [
             "id",
             "created_at",
@@ -67,22 +90,27 @@ class CompetitionSerializer(serializers.ModelSerializer):
 
 class CompetitionRegistrationSerializer(serializers.ModelSerializer):
     student = serializers.PrimaryKeyRelatedField(read_only=True)
+
     student_name = serializers.CharField(
         source="student.user.get_full_name",
         read_only=True,
     )
+
     registration_number = serializers.CharField(
         source="student.registration_number",
         read_only=True,
     )
+
     competition_name = serializers.CharField(
         source="competition.name",
         read_only=True,
     )
+
     category_name = serializers.CharField(
         source="category.get_level_display",
         read_only=True,
     )
+
     status_display = serializers.CharField(
         source="get_status_display",
         read_only=True,
@@ -104,6 +132,7 @@ class CompetitionRegistrationSerializer(serializers.ModelSerializer):
             "registered_at",
             "reviewed_at",
         ]
+
         read_only_fields = [
             "id",
             "student",

@@ -1,5 +1,5 @@
 
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from .models import (
     Certificate,
@@ -10,6 +10,13 @@ from .models import (
     JudgingScore,
     Winner,
 )
+
+from apps.certificates.services import (
+    approve_completion_certificate,
+    issue_approved_certificate_pdf,
+)
+
+from apps.finale.services import FinaleServiceError
 
 
 @admin.register(Finalist)
@@ -150,6 +157,11 @@ class CertificateAdmin(admin.ModelAdmin):
         "file",
     )
 
+    actions = (
+        "approve_and_issue_certificates",
+        "recover_approved_certificate_pdfs",
+    )
+
     fieldsets = (
         ("Certificate Information", {
             "fields": (
@@ -177,3 +189,80 @@ class CertificateAdmin(admin.ModelAdmin):
             )
         }),
     )
+
+    @admin.action(
+        description="Approve selected certificates and generate PDFs"
+    )
+    def approve_and_issue_certificates(self, request, queryset):
+        success_count = 0
+        error_count = 0
+
+        for certificate in queryset:
+            try:
+                approve_completion_certificate(
+                    certificate.pk,
+                    request.user,
+                )
+                success_count += 1
+
+            except FinaleServiceError as error:
+                error_count += 1
+                self.message_user(
+                    request,
+                    f"{certificate.certificate_number}: {error}",
+                    level=messages.ERROR,
+                )
+
+        if success_count:
+            self.message_user(
+                request,
+                f"{success_count} certificate(s) approved and issued.",
+                level=messages.SUCCESS,
+            )
+
+        if error_count:
+            self.message_user(
+                request,
+                f"{error_count} certificate(s) could not be issued.",
+                level=messages.WARNING,
+            )
+
+    @admin.action(
+        description="Recover PDFs for selected approved certificates"
+    )
+    def recover_approved_certificate_pdfs(self, request, queryset):
+        success_count = 0
+        error_count = 0
+
+        for certificate in queryset:
+            try:
+                issue_approved_certificate_pdf(
+                    certificate.pk,
+                    request.user,
+                )
+                success_count += 1
+
+            except FinaleServiceError as error:
+                error_count += 1
+                self.message_user(
+                    request,
+                    f"{certificate.certificate_number}: {error}",
+                    level=messages.ERROR,
+                )
+
+        if success_count:
+            self.message_user(
+                request,
+                (
+                    f"{success_count} approved certificate PDF(s) "
+                    "successfully recovered or verified."
+                ),
+                level=messages.SUCCESS,
+            )
+
+        if error_count:
+            self.message_user(
+                request,
+                f"{error_count} certificate(s) could not be recovered.",
+                level=messages.WARNING,
+            )

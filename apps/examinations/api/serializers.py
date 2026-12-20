@@ -28,10 +28,24 @@ class QuestionSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    subject = serializers.IntegerField(
+        source="subject_id",
+        read_only=True,
+        allow_null=True,
+    )
+
+    subject_name = serializers.CharField(
+        source="subject.name",
+        read_only=True,
+        allow_null=True,
+    )
+
     class Meta:
         model = Question
         fields = (
             "id",
+            "subject",
+            "subject_name",
             "question_text",
             "explanation",
             "difficulty",
@@ -52,6 +66,18 @@ class ExaminationSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    subject = serializers.IntegerField(
+        source="subject_id",
+        read_only=True,
+        allow_null=True,
+    )
+
+    subject_name = serializers.CharField(
+        source="subject.name",
+        read_only=True,
+        allow_null=True,
+    )
+
     class Meta:
         model = Examination
         fields = (
@@ -61,6 +87,8 @@ class ExaminationSerializer(serializers.ModelSerializer):
             "competition_category",
             "competition_name",
             "category_name",
+            "subject",
+            "subject_name",
             "total_questions",
             "duration_minutes",
             "is_published",
@@ -81,6 +109,12 @@ class AttemptQuestionSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    subject_name = serializers.CharField(
+        source="question.subject.name",
+        read_only=True,
+        allow_null=True,
+    )
+
     options = serializers.SerializerMethodField()
     selected_option = serializers.SerializerMethodField()
 
@@ -90,6 +124,7 @@ class AttemptQuestionSerializer(serializers.ModelSerializer):
             "id",
             "question",
             "question_text",
+            "subject_name",
             "marks",
             "display_order",
             "options",
@@ -129,6 +164,18 @@ class ExaminationAttemptSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    subject = serializers.IntegerField(
+        source="examination.subject_id",
+        read_only=True,
+        allow_null=True,
+    )
+
+    subject_name = serializers.CharField(
+        source="examination.subject.name",
+        read_only=True,
+        allow_null=True,
+    )
+
     questions = AttemptQuestionSerializer(
         source="attempt_questions",
         many=True,
@@ -141,6 +188,8 @@ class ExaminationAttemptSerializer(serializers.ModelSerializer):
             "id",
             "examination",
             "examination_title",
+            "subject",
+            "subject_name",
             "attempt_number",
             "status",
             "started_at",

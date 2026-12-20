@@ -63,6 +63,21 @@ class StartExaminationView(APIView):
             status=status.HTTP_201_CREATED,
         )
 
+class ExaminationAttemptListView(generics.ListAPIView):
+    serializer_class = ExaminationAttemptSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return ExaminationAttempt.objects.filter(
+            student__user=self.request.user
+        ).select_related(
+            "examination",
+            "student",
+            "examination__competition_category",
+        ).prefetch_related(
+            "attempt_questions__question__options",
+            "attempt_questions__student_answer",
+        ).order_by("-started_at")
 
 class ExaminationAttemptDetailView(generics.RetrieveAPIView):
     serializer_class = ExaminationAttemptSerializer

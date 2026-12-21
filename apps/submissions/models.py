@@ -2,6 +2,8 @@
 from django.conf import settings
 from django.db import models
 
+from apps.submissions.storage import CloudinaryVideoStorage
+
 
 class VideoSubmission(models.Model):
     class Status(models.TextChoices):
@@ -28,9 +30,9 @@ class VideoSubmission(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
 
-    # Store a private storage key or protected file reference.
     video_file = models.FileField(
         upload_to="bearilly/videos/%Y/%m/",
+        storage=CloudinaryVideoStorage(),
         blank=True,
         null=True,
     )
@@ -83,10 +85,7 @@ class AIVideoAssessment(models.Model):
     provider = models.CharField(max_length=100, blank=True)
     model_version = models.CharField(max_length=100, blank=True)
 
-    assessment_reference = models.CharField(
-        max_length=255,
-        blank=True,
-    )
+    assessment_reference = models.CharField(max_length=255, blank=True)
 
     score = models.DecimalField(
         max_digits=6,

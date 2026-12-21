@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
+from contextlib import contextmanager
 from pathlib import Path
 
 from django.conf import settings
@@ -109,8 +110,17 @@ def get_connected_openai_connection():
     return connector, connection.configuration or {}
 
 
+@contextmanager
 def get_video_file_path(submission):
-    """Resolve an uploaded local video file safely."""
+    """
+    Provide a usable local video path for assessment.
+
+    Local filesystem storage uses its existing file path.
+    Cloudinary storage downloads the video into a temporary directory.
+
+    Temporary Cloudinary downloads are automatically deleted when
+    assessment processing finishes or raises an exception.
+    """
 
     if not submission.video_file:
         raise VideoAIAssessmentError(
@@ -119,9 +129,62 @@ def get_video_file_path(submission):
             "workflow yet."
         )
 
+    storage = submission.video_file.storage
+
+    # Cloudinary or another storage backend with download_to support.
+    if hasattr(storage, "download_to"):
+        try:
+            with tempfile.TemporaryDirectory(
+                prefix="bearilly_video_download_"
+            ) as temporary_directory:
+
+                destination = (
+                    Path(temporary_directory)
+                    / "assessment_video.mp4"
+                )
+
+                file_path = Path(
+                    storage.download_to(
+                        submission.video_file.name,
+                        destination,
+                    )
+                ).resolve()
+
+                if not file_path.is_file():
+                    raise VideoAIAssessmentError(
+                        "The cloud video could not be downloaded."
+                    )
+
+                file_size = file_path.stat().st_size
+
+                if file_size == 0:
+                    raise VideoAIAssessmentError(
+                        "The downloaded video file is empty."
+                    )
+
+                if file_size > MAX_VIDEO_SIZE_BYTES:
+                    raise VideoAIAssessmentError(
+                        "The video exceeds the maximum assessment "
+                        "size of 100 MB."
+                    )
+
+                yield file_path
+
+        except VideoAIAssessmentError:
+            raise
+
+        except Exception as exc:
+            raise VideoAIAssessmentError(
+                "Unable to download the video from cloud storage."
+            ) from exc
+
+        return
+
+    # Existing local filesystem storage.
     try:
         file_path = Path(submission.video_file.path).resolve()
         media_root = Path(settings.MEDIA_ROOT).resolve()
+
     except (ValueError, NotImplementedError, OSError) as exc:
         raise VideoAIAssessmentError(
             "Unable to access the uploaded video file."
@@ -129,6 +192,7 @@ def get_video_file_path(submission):
 
     try:
         file_path.relative_to(media_root)
+
     except ValueError as exc:
         raise VideoAIAssessmentError(
             "The video file is outside the configured media directory."
@@ -141,6 +205,7 @@ def get_video_file_path(submission):
 
     try:
         file_size = file_path.stat().st_size
+
     except OSError as exc:
         raise VideoAIAssessmentError(
             "Unable to inspect the uploaded video file."
@@ -156,7 +221,7 @@ def get_video_file_path(submission):
             "The uploaded video file is empty."
         )
 
-    return file_path
+    yield file_path
 
 
 def get_video_duration(video_path):
@@ -188,7 +253,9 @@ def get_video_duration(video_path):
             timeout=20,
             check=True,
         )
+
         duration = float(result.stdout.strip())
+
     except (
         subprocess.SubprocessError,
         ValueError,
@@ -313,6 +380,7 @@ def build_assessment_prompt(
             rubric,
             ensure_ascii=False,
         )
+
     except (TypeError, ValueError) as exc:
         raise VideoAIAssessmentError(
             "The configured video assessment rubric is invalid."
@@ -388,6 +456,7 @@ def parse_assessment_response(output_text):
 
     try:
         result = json.loads(output_text)
+
     except (TypeError, ValueError) as exc:
         raise VideoAIAssessmentError(
             "OpenAI returned an invalid JSON assessment."
@@ -400,6 +469,7 @@ def parse_assessment_response(output_text):
 
     try:
         score = float(result["score"])
+
     except (KeyError, TypeError, ValueError) as exc:
         raise VideoAIAssessmentError(
             "The AI assessment did not contain a valid score."
@@ -445,6 +515,7 @@ def parse_assessment_response(output_text):
 
         try:
             criterion_score = float(criterion["score"])
+
         except (KeyError, TypeError, ValueError) as exc:
             raise VideoAIAssessmentError(
                 "An AI assessment criterion has an invalid score."
@@ -482,8 +553,7 @@ def record_assessment_failure(submission_id, error_message):
     Record a technical failure while preserving AI_PROCESSING status.
 
     The existing prepare service permits retrying an assessment whose
-    decision is ERROR. Do not use record_ai_video_assessment here because
-    that service intentionally moves submissions into UNDER_REVIEW.
+    decision is ERROR.
     """
 
     with transaction.atomic():
@@ -492,6 +562,7 @@ def record_assessment_failure(submission_id, error_message):
                 AIVideoAssessment.objects.select_for_update()
                 .get(submission_id=submission_id)
             )
+
         except AIVideoAssessment.DoesNotExist:
             return
 
@@ -516,7 +587,9 @@ def record_assessment_failure(submission_id, error_message):
 
 def run_video_ai_assessment(submission_id):
     """
-    Execute the real OpenAI video-frame assessment workflow.
+    Execute the OpenAI video-frame assessment workflow.
+
+    Supports both local filesystem storage and Cloudinary storage.
 
     Successful AI assessments always enter human review.
     Technical failures remain retryable.
@@ -527,88 +600,97 @@ def run_video_ai_assessment(submission_id):
             "competition",
             "student",
         ).get(pk=submission_id)
+
     except VideoSubmission.DoesNotExist as exc:
         raise VideoAIAssessmentError(
             "Video submission does not exist."
         ) from exc
 
-    # Validate the file and integration before changing submission status.
-    file_path = get_video_file_path(submission)
-
-    connector, configuration = get_connected_openai_connection()
-
     try:
-        prepare_ai_video_assessment(
-            submission_id=submission_id
-        )
-    except VideoSubmissionServiceError as exc:
-        raise VideoAIAssessmentError(str(exc)) from exc
+        # Download and validate the video BEFORE changing its status.
+        # The temporary download remains available throughout processing.
+        with get_video_file_path(submission) as file_path:
 
-    try:
-        extracted_frames, duration = extract_video_frames(
-            file_path
-        )
+            # Initialize the AI integration after video validation.
+            connector, configuration = (
+                get_connected_openai_connection()
+            )
 
-        timestamps = [
-            frame["timestamp_seconds"]
-            for frame in extracted_frames
-        ]
+            # Only now mark the submission as AI_PROCESSING.
+            try:
+                prepare_ai_video_assessment(
+                    submission_id=submission_id
+                )
 
-        prompt = build_assessment_prompt(
-            submission=submission,
-            frame_count=len(extracted_frames),
-            timestamps=timestamps,
-            configuration=configuration,
-        )
+            except VideoSubmissionServiceError as exc:
+                raise VideoAIAssessmentError(str(exc)) from exc
 
-        response = connector.assess_video_frames(
-            frames=[
-                frame["image_bytes"]
+            extracted_frames, duration = extract_video_frames(
+                file_path
+            )
+
+            timestamps = [
+                frame["timestamp_seconds"]
                 for frame in extracted_frames
-            ],
-            assessment_prompt=prompt,
-        )
+            ]
 
-        assessment_result = parse_assessment_response(
-            response["output_text"]
-        )
+            prompt = build_assessment_prompt(
+                submission=submission,
+                frame_count=len(extracted_frames),
+                timestamps=timestamps,
+                configuration=configuration,
+            )
 
-        assessment_details = {
-            "summary": assessment_result["summary"],
-            "criteria": assessment_result["criteria"],
-            "strengths": assessment_result["strengths"],
-            "areas_for_human_review": (
-                assessment_result["areas_for_human_review"]
-            ),
-            "limitations": assessment_result["limitations"],
-            "video_duration_seconds": round(duration, 2),
-            "sampled_frame_count": len(extracted_frames),
-            "sampled_timestamps_seconds": timestamps,
-            "assessment_method": "sampled_frame_visual_analysis",
-            "human_review_required": True,
-            "official_result": False,
-        }
+            response = connector.assess_video_frames(
+                frames=[
+                    frame["image_bytes"]
+                    for frame in extracted_frames
+                ],
+                assessment_prompt=prompt,
+            )
 
-        assessment = record_ai_video_assessment(
-            submission_id=submission_id,
-            decision=AIVideoAssessment.Decision.NEEDS_HUMAN_REVIEW,
-            provider="OpenAI",
-            model_version=response["model"],
-            assessment_reference=response["response_id"],
-            score=assessment_result["score"],
-            assessment_details=assessment_details,
-        )
+            assessment_result = parse_assessment_response(
+                response["output_text"]
+            )
 
-        return {
-            "submission_id": submission_id,
-            "assessment_id": assessment.id,
-            "decision": assessment.decision,
-            "score": str(assessment.score),
-            "provider": assessment.provider,
-            "model_version": assessment.model_version,
-            "status": VideoSubmission.Status.UNDER_REVIEW,
-            "human_review_required": True,
-        }
+            assessment_details = {
+                "summary": assessment_result["summary"],
+                "criteria": assessment_result["criteria"],
+                "strengths": assessment_result["strengths"],
+                "areas_for_human_review": (
+                    assessment_result["areas_for_human_review"]
+                ),
+                "limitations": assessment_result["limitations"],
+                "video_duration_seconds": round(duration, 2),
+                "sampled_frame_count": len(extracted_frames),
+                "sampled_timestamps_seconds": timestamps,
+                "assessment_method": "sampled_frame_visual_analysis",
+                "human_review_required": True,
+                "official_result": False,
+            }
+
+            assessment = record_ai_video_assessment(
+                submission_id=submission_id,
+                decision=(
+                    AIVideoAssessment.Decision.NEEDS_HUMAN_REVIEW
+                ),
+                provider="OpenAI",
+                model_version=response["model"],
+                assessment_reference=response["response_id"],
+                score=assessment_result["score"],
+                assessment_details=assessment_details,
+            )
+
+            return {
+                "submission_id": submission_id,
+                "assessment_id": assessment.id,
+                "decision": assessment.decision,
+                "score": str(assessment.score),
+                "provider": assessment.provider,
+                "model_version": assessment.model_version,
+                "status": VideoSubmission.Status.UNDER_REVIEW,
+                "human_review_required": True,
+            }
 
     except VideoAIAssessmentError as exc:
         record_assessment_failure(submission_id, str(exc))
@@ -619,7 +701,9 @@ def run_video_ai_assessment(submission_id):
             str(exc).strip()
             or "The OpenAI assessment service encountered an error."
         )
+
         record_assessment_failure(submission_id, message)
+
         raise VideoAIAssessmentError(message) from exc
 
     except Exception as exc:
@@ -627,5 +711,7 @@ def run_video_ai_assessment(submission_id):
             "An unexpected error occurred during video assessment. "
             "The administrator may retry the assessment."
         )
+
         record_assessment_failure(submission_id, message)
+
         raise VideoAIAssessmentError(message) from exc

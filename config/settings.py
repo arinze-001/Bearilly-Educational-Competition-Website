@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -10,8 +11,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load private environment variables
 load_dotenv(BASE_DIR / ".env")
 
-# Security
+
+# ============================================================
+# SECURITY
+# ============================================================
+
 SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+
 if not SECRET_KEY:
     raise ImproperlyConfigured(
         "Set SECRET_KEY in the environment or .env file."
@@ -24,12 +30,61 @@ DEBUG = os.getenv("DEBUG", "False").strip().lower() in (
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv(
-        "ALLOWED_HOSTS", "127.0.0.1,localhost"
+        "ALLOWED_HOSTS",
+        "127.0.0.1,localhost",
     ).split(",")
     if host.strip()
 ]
 
-# Application definition
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv(
+        "CSRF_TRUSTED_ORIGINS",
+        "",
+    ).split(",")
+    if origin.strip()
+]
+
+# Render terminates HTTPS at its proxy.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+SECURE_SSL_REDIRECT = os.getenv(
+    "SECURE_SSL_REDIRECT",
+    "False" if DEBUG else "True",
+).lower() in ("true", "1", "yes")
+
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+
+SECURE_HSTS_SECONDS = int(
+    os.getenv("SECURE_HSTS_SECONDS", "0")
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = (
+    os.getenv(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS",
+        "False",
+    ).lower() in ("true", "1", "yes")
+)
+SECURE_HSTS_PRELOAD = (
+    os.getenv(
+        "SECURE_HSTS_PRELOAD",
+        "False",
+    ).lower() in ("true", "1", "yes")
+)
+
+
+# ============================================================
+# APPLICATION DEFINITION
+# ============================================================
+
 INSTALLED_APPS = [
     # Django applications
     "django.contrib.admin",
@@ -67,6 +122,11 @@ INSTALLED_APPS = [
     "apps.integrations.apps.IntegrationsConfig",
 ]
 
+
+# ============================================================
+# MIDDLEWARE
+# ============================================================
+
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -78,6 +138,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+
 
 ROOT_URLCONF = "config.urls"
 
@@ -98,18 +159,42 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Custom user model
+
+# ============================================================
+# CUSTOM USER MODEL
+# ============================================================
+
 AUTH_USER_MODEL = "accounts.User"
 
-# Database
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
-}
 
-# Django REST Framework
+# ============================================================
+# DATABASE CONFIGURATION
+# SQLite locally; PostgreSQL when DATABASE_URL is provided.
+# ============================================================
+
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+
+if DATABASE_URL:
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=not DEBUG,
+        )
+    }
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
+    }
+
+
+# ============================================================
+# DJANGO REST FRAMEWORK
+# ============================================================
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "apps.core.api.authentication.PasswordBoundJWTAuthentication",
@@ -125,12 +210,16 @@ REST_FRAMEWORK = {
         "token_refresh": "20/minute",
         "register": "5/hour",
         "password_reset": "5/hour",
-        "password_reset_confirm": "10/hour",
+        "password_reset_confirm": "10/minute",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
-# API documentation
+
+# ============================================================
+# API DOCUMENTATION
+# ============================================================
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "Bearilly Competition API",
     "DESCRIPTION": (
@@ -139,7 +228,16 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
 }
 
-# Frontend origins
+
+# ============================================================
+# FRONTEND, CORS AND PASSWORD RECOVERY
+# ============================================================
+
+FRONTEND_URL = os.getenv(
+    "FRONTEND_URL",
+    "http://localhost:5173",
+).strip().rstrip("/")
+
 CORS_ALLOWED_ORIGINS = [
     origin.strip().rstrip("/")
     for origin in os.getenv(
@@ -150,33 +248,57 @@ CORS_ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
-FRONTEND_URL = os.getenv(
-    "FRONTEND_URL", "http://localhost:5173"
-).strip().rstrip("/")
+PASSWORD_RESET_TIMEOUT = 3600
 
-# Password validation
+
+# ============================================================
+# PASSWORD VALIDATION
+# ============================================================
+
 AUTH_PASSWORD_VALIDATORS = [
     {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "UserAttributeSimilarityValidator"
+        ),
     },
     {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "MinimumLengthValidator"
+        ),
     },
     {
-        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "CommonPasswordValidator"
+        ),
     },
     {
-        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+        "NAME": (
+            "django.contrib.auth.password_validation."
+            "NumericPasswordValidator"
+        ),
     },
 ]
 
-# Internationalization
+
+# ============================================================
+# INTERNATIONALIZATION
+# ============================================================
+
 LANGUAGE_CODE = "en-us"
+
 TIME_ZONE = "Asia/Dubai"
+
 USE_I18N = True
 USE_TZ = True
 
-# Static files
+
+# ============================================================
+# STATIC FILES
+# ============================================================
+
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
@@ -185,51 +307,88 @@ STORAGES = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        "BACKEND": (
+            "whitenoise.storage.CompressedManifestStaticFilesStorage"
+        ),
     },
 }
 
-# Email configuration
+
+# ============================================================
+# EMAIL CONFIGURATION
+# ============================================================
+
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend",
 )
+
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
-EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in (
-    "true", "1", "yes"
-)
+
+EMAIL_USE_TLS = os.getenv(
+    "EMAIL_USE_TLS",
+    "True",
+).lower() in ("true", "1", "yes")
+
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "")
+
 EMAIL_TIMEOUT = 20
 
-# BEARILLY password recovery
-FRONTEND_URL = os.getenv(
-    "FRONTEND_URL",
-    "http://localhost:5173",
-)
 
-PASSWORD_RESET_TIMEOUT = 3600
+# ============================================================
+# DEFAULT PRIMARY KEY
+# ============================================================
 
-# Default primary key field type
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-# User-uploaded media files
+
+# ============================================================
+# USER-UPLOADED MEDIA
+# Persistent production storage must be configured separately.
+# ============================================================
+
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "bearilly" / "media"
 
-# Gemini AI video assessment
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
-# Flutterwave payment gateway configuration
+# ============================================================
+# GEMINI AI VIDEO ASSESSMENT
+# ============================================================
+
+GEMINI_API_KEY = os.getenv(
+    "GEMINI_API_KEY",
+    "",
+).strip()
+
+GEMINI_MODEL = os.getenv(
+    "GEMINI_MODEL",
+    "gemini-2.5-flash",
+).strip()
+
+
+# ============================================================
+# FLUTTERWAVE PAYMENT GATEWAY
+# Keep sandbox as the default until production is authorized.
+# ============================================================
+
 FLUTTERWAVE_MODE = os.getenv(
-    "FLUTTERWAVE_MODE", "sandbox"
+    "FLUTTERWAVE_MODE",
+    "sandbox",
 ).lower()
 
-FLUTTERWAVE_SECRET_KEY = os.getenv("FLUTTERWAVE_SECRET_KEY", "")
-FLUTTERWAVE_SECRET_HASH = os.getenv("FLUTTERWAVE_SECRET_HASH", "")
+FLUTTERWAVE_SECRET_KEY = os.getenv(
+    "FLUTTERWAVE_SECRET_KEY",
+    "",
+)
+
+FLUTTERWAVE_SECRET_HASH = os.getenv(
+    "FLUTTERWAVE_SECRET_HASH",
+    "",
+)
 
 FLUTTERWAVE_BASE_URL = os.getenv(
     "FLUTTERWAVE_BASE_URL",
@@ -253,5 +412,5 @@ FLUTTERWAVE_REQUEST_TIMEOUT = int(
 
 FLUTTERWAVE_REDIRECT_URL = os.getenv(
     "FLUTTERWAVE_REDIRECT_URL",
-    "http://localhost:5173/payment/return",
+    f"{FRONTEND_URL}/payment/return",
 )

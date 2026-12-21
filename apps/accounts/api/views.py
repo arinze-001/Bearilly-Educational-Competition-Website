@@ -1,13 +1,17 @@
 
 import logging
 import mimetypes
+import secrets
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import check_password, make_password
 from django.core import signing
 from django.core.mail import send_mail
 from django.http import FileResponse, Http404, HttpResponse
 from django.urls import reverse
+from django.utils import timezone
 
 from rest_framework import generics, status
 from rest_framework.parsers import (
@@ -24,6 +28,7 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 
+from apps.accounts.models import EmailVerificationOTP
 from apps.accounts.api.serializers import (
     BearillyTokenObtainPairSerializer,
     BearillyTokenRefreshSerializer,
@@ -39,8 +44,84 @@ User = get_user_model()
 VERIFICATION_SALT = "bearilly.email.verification"
 VERIFICATION_MAX_AGE = 60 * 60 * 24
 
+OTP_EXPIRY_MINUTES = 10
+OTP_MAX_ATTEMPTS = 5
+OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_MAX_EMAILS_PER_HOUR = 5
+
+
+class OTPRateLimitError(Exception):
+    pass
+
+
+def send_verification_otp(user):
+    now = timezone.now()
+
+    recent_otps = EmailVerificationOTP.objects.filter(
+        user=user,
+        created_at__gte=now - timedelta(hours=1),
+    )
+
+    latest_otp = recent_otps.order_by("-created_at").first()
+
+    if latest_otp:
+        elapsed = (now - latest_otp.created_at).total_seconds()
+
+        if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+            raise OTPRateLimitError(
+                "Please wait before requesting another code."
+            )
+
+    if recent_otps.count() >= OTP_MAX_EMAILS_PER_HOUR:
+        raise OTPRateLimitError(
+            "You have reached the email verification limit. "
+            "Please try again later."
+        )
+
+    # Invalidate previously issued codes.
+    EmailVerificationOTP.objects.filter(
+        user=user,
+        consumed_at__isnull=True,
+    ).update(consumed_at=now)
+
+    code = f"{secrets.randbelow(1000000):06d}"
+
+    otp = EmailVerificationOTP.objects.create(
+        user=user,
+        code_hash=make_password(code),
+        expires_at=now + timedelta(minutes=OTP_EXPIRY_MINUTES),
+    )
+
+    try:
+        send_mail(
+            subject="Your BEARILLY verification code",
+            message=(
+                f"Hello {user.first_name or user.username},\n\n"
+                "Welcome to BEARILLY Educational Competition.\n\n"
+                f"Your six-digit email verification code is: {code}\n\n"
+                f"This code expires in {OTP_EXPIRY_MINUTES} minutes.\n"
+                f"You have a maximum of {OTP_MAX_ATTEMPTS} attempts.\n\n"
+                "If you did not create this account, please ignore "
+                "this email.\n\n"
+                "BEARILLY Educational Competition"
+            ),
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[user.email],
+            fail_silently=False,
+        )
+    except Exception:
+        otp.consumed_at = timezone.now()
+        otp.save(update_fields=["consumed_at"])
+        raise
+
+    return True
+
 
 def send_verification_email(user, request):
+    """
+    Retained for compatibility with previously issued verification links.
+    New registrations use six-digit OTP verification.
+    """
     token = signing.dumps(
         {
             "user_id": user.pk,
@@ -83,18 +164,18 @@ class StudentRegistrationView(generics.CreateAPIView):
         user = serializer.save()
 
         try:
-            send_verification_email(user, request)
+            send_verification_otp(user)
         except Exception:
             logger.exception(
-                "BEARILLY verification email delivery failed."
+                "BEARILLY verification OTP delivery failed."
             )
 
             return Response(
                 {
                     "message": (
                         "Your account was created, but the verification "
-                        "email could not be sent. Please request another "
-                        "verification email."
+                        "code could not be sent. Please request another "
+                        "code."
                     ),
                     "email_sent": False,
                 },
@@ -105,8 +186,8 @@ class StudentRegistrationView(generics.CreateAPIView):
             {
                 "message": (
                     "Your account was created successfully. "
-                    "Please check your email and verify your address "
-                    "before logging in."
+                    "A six-digit verification code has been sent "
+                    "to your email address."
                 ),
                 "email_sent": True,
             },
@@ -115,6 +196,10 @@ class StudentRegistrationView(generics.CreateAPIView):
 
 
 class StudentEmailVerificationView(APIView):
+    """
+    Legacy verification-link endpoint.
+    Kept active for links sent before the OTP upgrade.
+    """
     permission_classes = [AllowAny]
 
     def get(self, request):
@@ -142,7 +227,7 @@ class StudentEmailVerificationView(APIView):
         except signing.SignatureExpired:
             return HttpResponse(
                 "This verification link has expired. "
-                "Please request a new verification email.",
+                "Please request a new verification code.",
                 status=400,
             )
 
@@ -185,9 +270,7 @@ class StudentEmailVerificationView(APIView):
                     background: white;
                     border-radius: 12px;
                 ">
-                    <h1 style="color: #0A1E3D;">
-                        BEARILLY
-                    </h1>
+                    <h1 style="color: #0A1E3D;">BEARILLY</h1>
                     <h2 style="color: #16834a;">
                         Email Verified Successfully!
                     </h2>
@@ -200,6 +283,135 @@ class StudentEmailVerificationView(APIView):
             </html>
             """,
             status=200,
+        )
+
+
+class VerifyStudentEmailOTPView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        email = request.data.get("email", "")
+        code = request.data.get("code", "")
+
+        if (
+            not isinstance(email, str)
+            or not email.strip()
+            or not isinstance(code, str)
+            or len(code) != 6
+            or not code.isdigit()
+        ):
+            return Response(
+                {
+                    "message": (
+                        "Enter your registered email and "
+                        "the six-digit verification code."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = User.objects.filter(
+            email__iexact=email.strip(),
+            role=User.Role.STUDENT,
+            is_active=True,
+        ).first()
+
+        if not user:
+            return Response(
+                {"message": "Invalid or expired verification code."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if user.is_email_verified:
+            return Response(
+                {"message": "Your email address is already verified."},
+                status=status.HTTP_200_OK,
+            )
+
+        otp = EmailVerificationOTP.objects.filter(
+            user=user,
+            consumed_at__isnull=True,
+        ).order_by("-created_at").first()
+
+        if not otp:
+            return Response(
+                {
+                    "message": (
+                        "No active verification code was found. "
+                        "Please request a new code."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+
+        if otp.expires_at <= now:
+            otp.consumed_at = now
+            otp.save(update_fields=["consumed_at"])
+
+            return Response(
+                {
+                    "message": (
+                        "Your verification code has expired. "
+                        "Please request a new code."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if otp.attempts >= OTP_MAX_ATTEMPTS:
+            otp.consumed_at = now
+            otp.save(update_fields=["consumed_at"])
+
+            return Response(
+                {
+                    "message": (
+                        "Maximum verification attempts reached. "
+                        "Please request a new code."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not check_password(code, otp.code_hash):
+            otp.attempts += 1
+
+            if otp.attempts >= OTP_MAX_ATTEMPTS:
+                otp.consumed_at = now
+
+            otp.save(update_fields=["attempts", "consumed_at"])
+
+            return Response(
+                {
+                    "message": (
+                        "Incorrect verification code. "
+                        "Please check your email and try again."
+                        if otp.attempts < OTP_MAX_ATTEMPTS
+                        else (
+                            "Maximum verification attempts reached. "
+                            "Please request a new code."
+                        )
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        otp.consumed_at = now
+        otp.save(update_fields=["consumed_at"])
+
+        user.is_email_verified = True
+        user.save(update_fields=["is_email_verified"])
+
+        return Response(
+            {
+                "message": (
+                    "Your email address has been verified successfully. "
+                    "You can now log in to BEARILLY."
+                ),
+                "verified": True,
+            },
+            status=status.HTTP_200_OK,
         )
 
 
@@ -219,21 +431,27 @@ class ResendVerificationEmailView(APIView):
             email__iexact=email.strip(),
             role=User.Role.STUDENT,
             is_email_verified=False,
+            is_active=True,
         ).first()
 
         if user:
             try:
-                send_verification_email(user, request)
+                send_verification_otp(user)
+            except OTPRateLimitError as exc:
+                return Response(
+                    {"message": str(exc)},
+                    status=status.HTTP_429_TOO_MANY_REQUESTS,
+                )
             except Exception:
                 logger.exception(
-                    "BEARILLY resend verification email failed."
+                    "BEARILLY resend verification OTP failed."
                 )
 
         return Response(
             {
                 "message": (
                     "If an unverified student account exists for that "
-                    "email address, a verification email will be sent."
+                    "email address, a verification code will be sent."
                 )
             },
             status=status.HTTP_200_OK,
@@ -369,4 +587,3 @@ class PasswordResetConfirmView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-

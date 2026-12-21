@@ -30,7 +30,7 @@ class User(AbstractUser):
         blank=True,
         related_name="legacy_accounts_user_set",
         related_query_name="legacy_accounts_user",
-        help_text="Specific permissions for this legacy account.",
+        help_text="Specific permissions this legacy account has.",
         verbose_name="user permissions",
     )
 
@@ -102,3 +102,30 @@ class User(AbstractUser):
 
     def __str__(self):
         return f"{self.username} ({self.role})"
+
+
+class EmailVerificationOTP(models.Model):
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="email_verification_otps",
+    )
+
+    code_hash = models.CharField(max_length=256)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["user", "created_at"],
+                name="email_otp_user_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Email OTP for user {self.user_id}"

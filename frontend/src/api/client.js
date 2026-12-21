@@ -220,6 +220,17 @@ export async function resendVerificationEmail(email) {
   });
 }
 
+export async function verifyStudentEmailOTP(email, code) {
+  return apiRequest("/accounts/verify-email-otp/", {
+    method: "POST",
+    auth: false,
+    body: {
+      email,
+      code,
+    },
+  });
+}
+
 /* =========================================
    PASSWORD RESET AND RECOVERY
 ========================================= */

@@ -32,13 +32,13 @@ import {
   logout,
   registerStudent,
   resendVerificationEmail,
+  verifyStudentEmailOTP,
   getMyTeacherProfile,
   getTeacherCompetitionAssignments,
   getTeacherExaminationAssignments,
 } from "./api/client";
 
 import "./App.css";
-
 const initialRegisterForm = {
   username: "",
   email: "",
@@ -146,44 +146,46 @@ function App() {
     }
   }, [theme]);
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(true);
-  const [headerScrolled, setHeaderScrolled] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
+ const [menuOpen, setMenuOpen] = useState(false);
+const [headerVisible, setHeaderVisible] = useState(true);
+const [headerScrolled, setHeaderScrolled] = useState(false);
+const [sessionReady, setSessionReady] = useState(false);
 
-  const [user, setUser] = useState(null);
-  const [studentDetails, setStudentDetails] = useState(null);
+const [user, setUser] = useState(null);
+const [studentDetails, setStudentDetails] = useState(null);
 
-  const [teacherProfile, setTeacherProfile] = useState(null);
+const [teacherProfile, setTeacherProfile] = useState(null);
 
-  const [teacherCompetitionAssignments, setTeacherCompetitionAssignments] =
-    useState([]);
+const [teacherCompetitionAssignments, setTeacherCompetitionAssignments] =
+  useState([]);
 
-  const [teacherExaminationAssignments, setTeacherExaminationAssignments] =
-    useState([]);
+const [teacherExaminationAssignments, setTeacherExaminationAssignments] =
+  useState([]);
 
-  const [competitions, setCompetitions] = useState([]);
-  const [selectedCompetition, setSelectedCompetition] = useState(null);
+const [competitions, setCompetitions] = useState([]);
+const [selectedCompetition, setSelectedCompetition] = useState(null);
 
-  const [registrations, setRegistrations] = useState([]);
-  const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [registrationLoading, setRegistrationLoading] = useState(false);
+const [registrations, setRegistrations] = useState([]);
+const [selectedCategoryId, setSelectedCategoryId] = useState("");
+const [registrationLoading, setRegistrationLoading] = useState(false);
 
-  const [loading, setLoading] = useState(false);
-  const [resendLoading, setResendLoading] = useState(false);
+const [loading, setLoading] = useState(false);
+const [resendLoading, setResendLoading] = useState(false);
+const [verificationLoading, setVerificationLoading] = useState(false);
 
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+const [message, setMessage] = useState("");
+const [error, setError] = useState("");
 
-  const [loginForm, setLoginForm] = useState({
-    username: "",
-    password: "",
-  });
+const [loginForm, setLoginForm] = useState({
+  username: "",
+  password: "",
+});
 
-  const [registerForm, setRegisterForm] = useState(initialRegisterForm);
-  const [profileForm, setProfileForm] = useState(initialProfileForm);
+const [registerForm, setRegisterForm] = useState(initialRegisterForm);
+const [profileForm, setProfileForm] = useState(initialProfileForm);
 
-  const [resendEmail, setResendEmail] = useState("");
+const [resendEmail, setResendEmail] = useState("");
+const [verificationCode, setVerificationCode] = useState("");
 
   useEffect(() => {
     let previousScrollY = window.scrollY;
@@ -675,32 +677,96 @@ function App() {
      RESEND STUDENT VERIFICATION EMAIL
   ========================================= */
 
-  async function handleResendVerification(event) {
-    event.preventDefault();
-    clearMessages();
+  async function handleRegister(event) {
+  event.preventDefault();
+  clearMessages();
+  setLoading(true);
 
-    const email = resendEmail.trim();
+  try {
+    const registeredEmail = registerForm.email.trim();
+    const result = await registerStudent(registerForm);
 
-    if (!email) {
-      setError("Please enter the email address used to register.");
-      return;
-    }
+    setResendEmail(registeredEmail);
+    setVerificationCode("");
+    setRegisterForm({ ...initialRegisterForm });
 
-    setResendLoading(true);
+    setMessage(
+      result?.message ||
+        (result?.email_sent
+          ? "Your account has been created. Enter the six-digit code sent to your email."
+          : "Your account has been created, but the code could not be sent. Please request another code.")
+    );
 
-    try {
-      const result = await resendVerificationEmail(email);
-
-      setMessage(
-        result?.message ||
-          "If an unverified student account exists for that email address, a verification email will be sent."
-      );
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setResendLoading(false);
-    }
+    setPage("email-verification");
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setLoading(false);
   }
+}
+
+async function handleVerifyEmailOTP(event) {
+  event.preventDefault();
+  clearMessages();
+
+  const email = resendEmail.trim();
+  const code = verificationCode.trim();
+
+  if (!email) {
+    setError("Please enter your registered email address.");
+    return;
+  }
+
+  if (!/^\d{6}$/.test(code)) {
+    setError("Please enter a valid six-digit verification code.");
+    return;
+  }
+
+  setVerificationLoading(true);
+
+  try {
+    const result = await verifyStudentEmailOTP(email, code);
+
+    setVerificationCode("");
+    setMessage(
+      result?.message ||
+        "Your email has been verified successfully. You can now sign in."
+    );
+    setPage("login");
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setVerificationLoading(false);
+  }
+}
+
+async function handleResendVerification(event) {
+  event.preventDefault();
+  clearMessages();
+
+  const email = resendEmail.trim();
+
+  if (!email) {
+    setError("Please enter the email address used to register.");
+    return;
+  }
+
+  setResendLoading(true);
+
+  try {
+    const result = await resendVerificationEmail(email);
+    setVerificationCode("");
+
+    setMessage(
+      result?.message ||
+        "If an unverified student account exists for that email address, a new verification code will be sent."
+    );
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setResendLoading(false);
+  }
+}
 
   /* =========================================
      SHARED ACCOUNT LOGIN
@@ -1592,20 +1658,21 @@ function App() {
           </section>
         )}
 
-        {page === "email-verification" && (
+                {page === "email-verification" && (
           <section className="form-page login-page">
             <div className="form-intro">
               <span className="eyebrow">EMAIL VERIFICATION</span>
               <h1>Verify your email</h1>
               <p>
-                Check your inbox for the verification link. If it did not
-                arrive, enter your registered email and we can send another.
+                A six-digit verification code has been sent to your
+                registered email address. Enter the code below.
+                The code expires after 10 minutes.
               </p>
             </div>
 
             <form
               className="auth-form compact-form"
-              onSubmit={handleResendVerification}
+              onSubmit={handleVerifyEmailOTP}
             >
               <label>
                 Registered Email Address
@@ -1620,14 +1687,48 @@ function App() {
                 />
               </label>
 
+              <label>
+                Six-Digit Verification Code
+                <input
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
+                  value={verificationCode}
+                  onChange={(event) =>
+                    setVerificationCode(
+                      event.target.value.replace(/\D/g, "").slice(0, 6)
+                    )
+                  }
+                  placeholder="Enter 6-digit code"
+                />
+              </label>
+
+              <button
+                className="button button-primary button-large full-width"
+                type="submit"
+                disabled={verificationLoading}
+              >
+                {verificationLoading
+                  ? "Verifying..."
+                  : "Verify Email"}
+              </button>
+            </form>
+
+            <form
+              className="auth-form compact-form"
+              onSubmit={handleResendVerification}
+            >
               <button
                 className="button button-outline button-large full-width"
                 type="submit"
                 disabled={resendLoading}
               >
                 {resendLoading
-                  ? "Sending Verification Email..."
-                  : "Resend Verification Email"}
+                  ? "Sending New Code..."
+                  : "Resend Verification Code"}
               </button>
 
               <p className="form-switch">
@@ -1638,22 +1739,6 @@ function App() {
               </p>
             </form>
           </section>
-        )}
-
-        {/* PASSWORD RECOVERY */}
-
-        {page === "forgot-password" && (
-          <PasswordRecovery
-            mode="request"
-            onBack={() => navigate("login")}
-          />
-        )}
-
-        {page === "reset-password" && (
-          <PasswordRecovery
-            mode="reset"
-            onBack={() => navigate("login")}
-          />
         )}
 
         {/* STUDENT PROFILE CREATION */}

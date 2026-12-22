@@ -1891,7 +1891,7 @@ async function handleResendVerification(event) {
                 </p>
                 <a
                   className="text-button"
-                  href="http://127.0.0.1:8000/admin/students/guardianstudentlink/"
+                  href="https://bearilly-backend.onrender.com/admin/students/guardianstudentlink/"
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -1921,12 +1921,14 @@ async function handleResendVerification(event) {
                   Create teacher accounts, manage teacher information,
                   and configure teaching assignments.
                 </p>
-                <button
+                <a
                   className="text-button"
-                  onClick={() => navigate("teacher-management")}
+                  href="https://bearilly-backend.onrender.com/admin/teachers/teacherprofile/"
+                  target="_blank"
+                  rel="noreferrer"
                 >
                   Open Teacher Management
-                </button>
+                </a>
               </article>
 
               <article className="dashboard-card">

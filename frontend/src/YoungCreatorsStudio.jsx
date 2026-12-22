@@ -24,7 +24,7 @@ function mediaUrl(value) {
   if (!value) return "";
   if (/^https?:\/\//i.test(value)) return value;
 
-  return `http://127.0.0.1:8000${
+  return `https://bearilly-backend.onrender.com${
     value.startsWith("/") ? "" : "/"
   }${value}`;
 }

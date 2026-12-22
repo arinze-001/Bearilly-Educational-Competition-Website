@@ -1957,7 +1957,7 @@ async function handleResendVerification(event) {
 
                 <a
                   className="text-button"
-                  href="http://127.0.0.1:8000/admin/competition/competition/"
+                  href="https://bearilly-backend.onrender.com/admin/competition/competition/"
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -1966,7 +1966,7 @@ async function handleResendVerification(event) {
 
                 <a
                   className="text-button"
-                  href="http://127.0.0.1:8000/admin/competition/competitionregistration/"
+                  href="https://bearilly-backend.onrender.com/admin/competition/competitionregistration/"
                   target="_blank"
                   rel="noreferrer"
                 >

@@ -650,22 +650,17 @@ const [verificationCode, setVerificationCode] = useState("");
     setLoading(true);
 
     try {
-      const registeredEmail = registerForm.email.trim();
-
       const result = await registerStudent(registerForm);
 
-      setResendEmail(registeredEmail);
-
+      setVerificationCode("");
       setRegisterForm({ ...initialRegisterForm });
 
       setMessage(
         result?.message ||
-          (result?.email_sent
-            ? "Your account has been created. Please check your email and verify your address."
-            : "Your account has been created, but the verification email could not be sent. Please request another verification email.")
+          "Your account was created successfully. You can now sign in."
       );
 
-      setPage("email-verification");
+      setPage("login");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -674,37 +669,8 @@ const [verificationCode, setVerificationCode] = useState("");
   }
 
   /* =========================================
-     RESEND STUDENT VERIFICATION EMAIL
+     STUDENT EMAIL VERIFICATION
   ========================================= */
-
-  async function handleRegister(event) {
-  event.preventDefault();
-  clearMessages();
-  setLoading(true);
-
-  try {
-    const registeredEmail = registerForm.email.trim();
-    const result = await registerStudent(registerForm);
-
-    setResendEmail(registeredEmail);
-    setVerificationCode("");
-    setRegisterForm({ ...initialRegisterForm });
-
-    setMessage(
-      result?.message ||
-        (result?.email_sent
-          ? "Your account has been created. Enter the six-digit code sent to your email."
-          : "Your account has been created, but the code could not be sent. Please request another code.")
-    );
-
-    setPage("email-verification");
-  } catch (err) {
-    setError(err.message);
-  } finally {
-    setLoading(false);
-  }
-}
-
 async function handleVerifyEmailOTP(event) {
   event.preventDefault();
   clearMessages();

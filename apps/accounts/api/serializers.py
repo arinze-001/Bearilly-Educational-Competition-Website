@@ -58,6 +58,7 @@ class StudentRegistrationSerializer(serializers.ModelSerializer):
         validated_data.pop("password_confirm")
         password = validated_data.pop("password")
         validated_data["role"] = User.Role.STUDENT
+        validated_data["is_email_verified"] = True
 
         user = User(**validated_data)
         user.set_password(password)
@@ -82,11 +83,6 @@ class BearillyTokenObtainPairSerializer(TokenObtainPairSerializer):
         except AuthenticationFailed:
             raise AuthenticationFailed("Invalid credentials")
 
-        if (
-            self.user.role == User.Role.STUDENT
-            and not self.user.is_email_verified
-        ):
-            raise AuthenticationFailed("Invalid credentials")
 
         return data
 
@@ -112,14 +108,6 @@ class BearillyTokenRefreshSerializer(TokenRefreshSerializer):
                 "Your session is no longer valid. Please log in again."
             )
 
-        if (
-            user.role == User.Role.STUDENT
-            and not user.is_email_verified
-        ):
-            raise AuthenticationFailed(
-                "Your student email address must be verified "
-                "before your session can be refreshed."
-            )
 
         return super().validate(attrs)
 
